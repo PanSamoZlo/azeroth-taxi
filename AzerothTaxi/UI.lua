@@ -194,22 +194,28 @@ local function buildBar()
     bar.mini = mini
     -- five stars to rate the driver after the ride
     bar.stars = CreateFrame("Frame", nil, bar)
-    bar.stars:SetSize(5 * 18, 16)
+    bar.stars:SetSize(5 * 24, 22)
     bar.stars:SetPoint("TOPLEFT", bar.sub, "BOTTOMLEFT", 0, -2)
     bar.stars:SetFrameLevel(bar:GetFrameLevel() + 6)   -- above anything else on the bar, so a click lands on the stars
     bar.stars.btns = {}
     for i = 1, 5 do
         local b = CreateFrame("Button", nil, bar.stars)
-        b:SetSize(16, 16)
-        b:SetPoint("LEFT", (i - 1) * 18, 0)
+        b:SetSize(22, 22)
+        b:SetPoint("LEFT", (i - 1) * 24, 0)
         b.tex = b:CreateTexture(nil, "ARTWORK")
         b.tex:SetAllPoints()
         b.tex:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_1")
         b:SetScript("OnEnter", function()
             for j, o in ipairs(bar.stars.btns) do o.tex:SetDesaturated(j > i); o.tex:SetAlpha(j > i and 0.35 or 1) end
-            S.TipOwner(b, "ANCHOR_TOP"); S.TipTitle(i .. " / 5"); GameTooltip:Show()
+            S.TipOwner(b, "ANCHOR_TOP"); S.TipTitle(i .. " / 5")
+            GameTooltip:AddLine(L["Click to give this rating."], 1, 1, 1)
+            GameTooltip:Show()
         end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide(); AT.Refresh() end)
+        b:SetScript("OnLeave", function()
+            GameTooltip:Hide()
+            for _, o in ipairs(bar.stars.btns) do o.tex:SetDesaturated(false); o.tex:SetAlpha(1) end
+            AT.Refresh()
+        end)
         b:SetScript("OnClick", function()
             if bar.stars.mode == "pax" then AT.RatePassenger(i) else AT.Rate(i) end
         end)
@@ -626,11 +632,16 @@ local function refreshBar()
                     bar.stars.mode = "driver"
                     bar.stars:Show()
                     for j, o in ipairs(bar.stars.btns) do
-                        local lit = r.rated and j <= r.rated
-                        o.tex:SetDesaturated(not lit); o.tex:SetAlpha(lit and 1 or (r.rated and 0.35 or 0.6))
+                        -- not rated yet: five bright gold stars that ask for a click; rated: the chosen ones lit
+                        local lit = (not r.rated) or j <= r.rated
+                        o.tex:SetDesaturated(not lit); o.tex:SetAlpha(lit and 1 or 0.35)
                         o:SetEnabled(not r.rated)
                     end
                     title = tc .. (r.rated and L["Thanks for rating"] or L["Rate"]) .. "|r " .. AT.Short(r.chosen.name)
+                    if not r.rated then
+                        sub = "|cffffd100" .. L["Click a star to rate the ride: 1 = bad, 5 = great."] .. "|r"
+                        bar.glow:Show(); bar.glowAnim:Play()
+                    end
                 end
             end
         end
@@ -743,7 +754,7 @@ local function refreshBar()
         local x = AT.host.toRate[1]
         bar.stars.mode = "pax"
         bar.stars:Show()
-        for _, o in ipairs(bar.stars.btns) do o.tex:SetDesaturated(true); o.tex:SetAlpha(0.6); o:SetEnabled(true) end
+        for _, o in ipairs(bar.stars.btns) do o.tex:SetDesaturated(false); o.tex:SetAlpha(1); o:SetEnabled(true) end
         sub = AT.LF("Rate passenger %s", WHITE .. AT.Short(x.name) .. "|r") .. GRAY .. "  - " .. L["or skip"] .. "|r"
         bar.alt:SetText(L["Skip rating"])
         bar.alt:SetScript("OnClick", AT.SkipPassengerRating)
@@ -813,15 +824,20 @@ local function refreshBar()
     bar.simTag:SetShown(AT.sim ~= nil)
     -- grow downward for the steps (the small strip stays as it is)
     local lines = barSteps()
+    -- the big rating stars need a little more room under the text
+    local extra = bar.stars:IsShown() and 12 or 0
+    bar.steps:SetPoint("TOPLEFT", bar, "TOPLEFT", 16, -60 - extra)
+    bar.stepLine:SetPoint("TOPLEFT", 10, -55 - extra)
+    bar.stepLine:SetPoint("TOPRIGHT", -10, -55 - extra)
     if lines and #lines > 0 then
         bar.steps:SetText(table.concat(lines, "\n"))
         bar.steps:Show(); bar.stepLine:Show()
         local h = bar.steps:GetStringHeight()
         if type(h) ~= "number" or h <= 0 then h = #lines * 16 end
-        bar:SetHeight(56 + 8 + h + 10)
+        bar:SetHeight(56 + extra + 8 + h + 10)
     else
         bar.steps:Hide(); bar.stepLine:Hide()
-        bar:SetHeight(56)
+        bar:SetHeight(56 + extra)
     end
     updateSecure()
 end

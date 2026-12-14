@@ -1117,3 +1117,7 @@ do local T = AT.LOCALES["plPL"]   -- rating window after a ride
     T["How was the ride? Click the stars."] = "Jak minął przejazd? Kliknij gwiazdki."
     T["You can rate the ride later in the Ratings tab, for a week."] = "Przejazd możesz ocenić później w zakładce Oceny, przez tydzień."
 end
+do local T = AT.LOCALES["plPL"]
+    T["Click a star to rate the ride: 1 = bad, 5 = great."] = "Kliknij gwiazdkę, by ocenić przejazd: 1 = słabo, 5 = świetnie."
+    T["Click to give this rating."] = "Kliknij, by dać tę ocenę."
+end

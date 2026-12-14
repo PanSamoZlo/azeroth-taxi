@@ -1113,3 +1113,7 @@ do local T = AT.LOCALES["ruRU"]   -- rating window after a ride
     T["How was the ride? Click the stars."] = "Как прошла поездка? Нажми на звёзды."
     T["You can rate the ride later in the Ratings tab, for a week."] = "Оценить поездку можно позже во вкладке «Оценки», в течение недели."
 end
+do local T = AT.LOCALES["ruRU"]
+    T["Click a star to rate the ride: 1 = bad, 5 = great."] = "Нажми на звезду, чтобы оценить поездку: 1 = плохо, 5 = отлично."
+    T["Click to give this rating."] = "Нажми, чтобы поставить эту оценку."
+end
