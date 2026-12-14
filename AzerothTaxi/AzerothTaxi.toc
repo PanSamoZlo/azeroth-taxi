@@ -1,0 +1,25 @@
+## Interface: 16001
+## Title: Azeroth Taxi
+## Notes: Summons and portals between players: pick a capital or a dungeon, the addon finds a warlock there and joins you to the taxi. Helpers earn a share. Fair prices, paid player to player.
+## Author: PanSamoZlo / zezi / Cleric Eastwood (WoW Forever)
+## Version: 0.6.8
+## IconTexture: Interface\AddOns\AzerothTaxi\Media\logo
+## SavedVariables: AzerothTaxiDB
+
+Config.lua
+Errors.lua
+Locale.lua
+Locales\Locale_deDE.lua
+Locales\Locale_frFR.lua
+Locales\Locale_esES.lua
+Locales\Locale_itIT.lua
+Locales\Locale_ptBR.lua
+Locales\Locale_ruRU.lua
+Locales\Locale_plPL.lua
+Data.lua
+Core.lua
+Skin.lua
+Beacon.lua
+UI.lua
+MainFrame.lua
+Welcome.lua
