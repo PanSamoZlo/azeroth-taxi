@@ -64,7 +64,7 @@ AT.Stat = stat
 -- 13850 -> "1g 38s 50c"
 function AT.Money(copper, zero)
     copper = math.max(0, math.floor(copper or 0))
-    if copper == 0 then return zero or "free" end
+    if copper == 0 then return zero or L["free"] end
     local g, s, c = math.floor(copper / 10000), math.floor(copper % 10000 / 100), copper % 100
     local parts = {}
     if g > 0 then parts[#parts + 1] = g .. "g" end
@@ -194,7 +194,7 @@ function AT.PortalName(stopId)
     local n = id and C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)
     if not n and id and GetSpellInfo then n = GetSpellInfo(id) end
     local s = AT.StopById[stopId]
-    return n or ("Portal: " .. (s and s.name or stopId))
+    return n or AT.LF("Portal: %s", (s and s.name or stopId))
 end
 
 -- The capitals this mage can open portals to
@@ -292,7 +292,7 @@ local function sayNewVersion()
     if not v or not versionNewer(v, AT.VERSION) then return end
     if AT.newVersionSaid and not versionNewer(v, AT.newVersionSaid) then return end
     AT.newVersionSaid, AT.newVersion = v, v
-    print("|cffb48cff[Azeroth Taxi]|r |cffffd100New version available|r (v" .. AT.VERSION .. " -> v" .. v .. ")"
+    print("|cffb48cff[Azeroth Taxi]|r " .. AT.LF("|cffffd100New version available|r (v%s -> v%s)", AT.VERSION, v)
         .. " - |cffffffffcurseforge.com/wow/addons/azeroth-taxi|r")
 end
 AT.SayNewVersion = sayNewVersion
@@ -511,12 +511,13 @@ AT.DRIVER_RANK_INFO = {
     Veteran = { color = "|cff0070dd", perk = "Your rank shows in blue: travellers know you are experienced." },
     Legend  = { color = "|cffff8000", perk = "Your rank shows in orange: the best taxis of the realm." },
 }
-AT.PAX_RANKS = { { 0, "Newcomer" }, { 5, "Traveller" }, { 25, "Frequent flyer" }, { 100, "Globetrotter" } }
+AT.PAX_RANKS = { { 0, "Newcomer" }, { 5, "Traveller" }, { 25, "Frequent flyer" }, { 100, "Globetrotter" }, { 250, "World walker" } }
 AT.PAX_RANK_INFO = {
     Newcomer          = { color = "|cff9d9d9d", perk = "Your first rides around Azeroth." },
     Traveller         = { color = "|cffffffff", perk = "You know the way: five rides and counting." },
     ["Frequent flyer"] = { color = "|cff1eff00", perk = "Zeppelins are for other people." },
     Globetrotter      = { color = "|cff0070dd", perk = "A hundred rides: you have seen it all." },
+    ["World walker"]  = { color = "|cffff8000", perk = "Every taxi in Azeroth knows your name." },
 }
 -- helpers: summons they clicked the portal for (and were paid)
 AT.HELPER_RANKS = { { 0, "New" }, { 1, "Helping hand" }, { 10, "Ritual partner" }, { 50, "Circle keeper" }, { 200, "Grand helper" } }
@@ -564,7 +565,7 @@ end
 
 local STAR = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:0|t"
 function AT.RatingText(avg, count)
-    if not avg or not count or count == 0 then return "|cffa9a294new|r" end
+    if not avg or not count or count == 0 then return "|cffa9a294" .. L["new"] .. "|r" end
     return STAR .. string.format(" %.1f", avg) .. " |cffa9a294(" .. count .. ")|r"
 end
 
@@ -929,12 +930,12 @@ end
 function AT.HelperHidden()
     local db = AzerothTaxiDB
     if not db.helperOn or AT.help.warlock then return nil end
-    if inInstance() then return "You are in a dungeon - warlocks do not see you until you are out." end
-    if AT.PausedWhy() == "afk" then return "You are away (AFK) - warlocks see you again when you are back." end
-    if AT.PausedWhy() == "flying" then return "You are on a flight - warlocks see you again when you land." end
-    if IsInGroup() then return "You are in a group, so warlocks do not see you: a warlock has to invite his helpers into his own group. Leave the group to be seen." end
-    if AT.RideActive() then return "You are on a ride - warlocks see you again when it is over." end
-    if not (AT.Station() or AT.NearestStopInZone()) then return "No stop in this zone - warlocks see you in a zone with a city or a dungeon." end
+    if inInstance() then return L["You are in a dungeon - warlocks do not see you until you are out."] end
+    if AT.PausedWhy() == "afk" then return L["You are away (AFK) - warlocks see you again when you are back."] end
+    if AT.PausedWhy() == "flying" then return L["You are on a flight - warlocks see you again when you land."] end
+    if IsInGroup() then return L["You are in a group, so warlocks do not see you: a warlock has to invite his helpers into his own group. Leave the group to be seen."] end
+    if AT.RideActive() then return L["You are on a ride - warlocks see you again when it is over."] end
+    if not (AT.Station() or AT.NearestStopInZone()) then return L["No stop in this zone - warlocks see you in a zone with a city or a dungeon."] end
     return nil
 end
 
@@ -974,7 +975,7 @@ end
 function AT.Scope()
     local fac = UnitFactionGroup and UnitFactionGroup("player")
     local realm = GetRealmName and GetRealmName() or nil
-    if type(realm) ~= "string" or realm == "" then realm = "this realm" end   -- WoW Forever gives no realm name
+    if type(realm) ~= "string" or realm == "" then realm = L["this realm"] end   -- WoW Forever gives no realm name
     local regions = { [1] = "US", [2] = "KR", [3] = "EU", [4] = "TW", [5] = "CN" }
     local ok, rid = pcall(function() return GetCurrentRegion and GetCurrentRegion() end)
     local region = ok and regions[rid] or nil
@@ -1045,6 +1046,7 @@ function AT.StateLabel(h, color)
     elseif st == "X" then txt, c = "no shards", "ff6060"
     elseif st == "O" then txt, c = "off", "aaaaaa"
     else txt, c = "needs helpers", "ffd100" end
+    txt = L[txt]
     if color then return "|cff" .. c .. txt .. "|r" end
     return txt
 end
@@ -1187,7 +1189,7 @@ local function onStatus(sender, f)
     if stopId and string.sub(stopId, 1, 1) == "@" and tonumber(f[16]) then
         local cs = AT.CustomStops[stopId] or {}
         cs.id, cs.kind, cs.map, cs.x, cs.y = stopId, "custom", tonumber(f[16]), (tonumber(f[17]) or 500) / 1000, (tonumber(f[18]) or 500) / 1000
-        cs.name = (f[19] and f[19] ~= "-") and f[19] or "Custom stop"
+        cs.name = (f[19] and f[19] ~= "-") and f[19] or L["Custom stop"]
         cs.host, cs.seen, cs.territory = sender, GetTime(), "Contested"
         cs.icon = "Interface\\AddOns\\AzerothTaxi\\Media\\" .. (role == "M" and "host_mage" or "host_warlock")
         cs.role = role
@@ -1446,7 +1448,7 @@ local function reportUnpaid(name)
         end
     end
     sendGuild("R", name)
-    AT.Say("|cffffffff" .. name .. "|r left without paying - reported to " .. told .. " warlocks.")
+    AT.Say(AT.LF("|cffffffff%s|r left without paying - reported to %s warlocks.", name, told))
 end
 
 -- ---------------------------------------------------------------------------
@@ -1471,7 +1473,7 @@ end
 local function fillTrade(amount, why)
     if not amount or amount <= 0 then return end
     C_Timer.After(0.3, function()
-        AT.Alert("Put " .. AT.Money(amount) .. " in the trade window, then click Trade.", { r = 1, g = 0.82, b = 0 }, false)
+        AT.Alert(AT.LF("Put %s in the trade window, then click Trade.", AT.Money(amount)), { r = 1, g = 0.82, b = 0 }, false)
     end)
     AT.Log("trade", "hint " .. tostring(why), amount)
 end
@@ -1524,11 +1526,21 @@ if StaticPopupDialogs then
         button1 = YES or "Yes",
         button2 = NO or "No",
         OnAccept = function(_, data)
+            local r = AT.ride
+            if not (data and r and r.id == data.id) then return end
             local leave = (C_PartyInfo and C_PartyInfo.LeaveParty) or LeaveParty
             if leave then pcall(leave) end
-            if data then AT.Safe("ride", startRideNow, data.stopId, data.how) end
+            r.mustLeave, r.askingLeave = nil, nil
+            AT.Safe("ride", AT.TakeBest)
         end,
-        timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+        OnCancel = function(_, data, reason)
+            local r = AT.ride
+            if not (data and r and r.id == data.id) then return end
+            r.askingLeave = nil
+            if AT.CancelRide then AT.CancelRide(true) end
+            AT.Say(L["You stay in your group. The ride is cancelled."])
+        end,
+        timeout = 45, whileDead = true, hideOnEscape = true, preferredIndex = 3,
     }
 end
 
@@ -1562,11 +1574,9 @@ function AT.StartRide(stopId, how)
         local own = (how ~= "mage") and AT.OwnHelpers(stop) or 0
         if own >= C.HELPERS then return startRideNow(stopId, "warlock", true) end   -- my group helps: stay in it
     end
-    if IsInGroup() and not inTaxi and StaticPopup_Show then
-        StaticPopup_Show("AZEROTHTAXI_LEAVE", L["You are in a group. Leave it to take the taxi?"], nil, { stopId = stopId, how = how })
-        return
-    end
-    return startRideNow(stopId, how)
+    -- in a group: search first, stay in the group. Only when a taxi is found does the addon ask to leave it.
+    startRideNow(stopId, how)
+    if AT.ride and IsInGroup() and not inTaxi then AT.ride.mustLeave = true end
 end
 
 -- Start a ride to a stop. Must run from a click: the /who search needs one, and one click gets one search.
@@ -1601,8 +1611,7 @@ startRideNow = function(stopId, how, join)
         local own, leader = AT.OwnHelpers(stop)
         r.join, r.leader = own, leader
         table.insert(r.burst.fields, "J" .. own)
-        AT.Say("Your group can help: " .. own .. " of you are in " .. (AT.ZoneName(stop) or stop.name)
-            .. ". A warlock joins your group for the summon - nobody has to leave it.")
+        AT.Say(AT.LF("Your group can help: %s of you are in %s. A warlock joins your group for the summon - nobody has to leave it.", own, (AT.ZoneName(stop) or stop.name)))
     end
     r.flight = AT.FlightEstimate(stop)   -- what the trip would take by flight path, to show what the taxi saves
     AT.ride = r
@@ -1670,9 +1679,9 @@ function AT.NoTaxi(r)
     AT.demand[r.stop.id] = d
     -- and the whole network: every warlock sees "a passenger waits here" on his map
     if r.how ~= "mage" and sendNet("W", r.stop.id) then told = math.max(told, 1); r.toldNet = true end
-    local msg = told > 0 and ("No taxi at " .. r.stop.name .. " now. " .. (r.toldNet and "Warlocks were told you wait." or (told .. " warlocks were told you wait.")))
-        or ("No taxi at " .. r.stop.name .. " right now. Try again in a moment.")
-    if r.outdated > 0 then msg = msg .. " " .. r.outdated .. " taxi(s) run another version." end
+    local msg = told > 0 and (AT.LF("No taxi at %s now.", r.stop.name) .. " " .. (r.toldNet and L["Warlocks were told you wait."] or AT.LF("%s warlocks were told you wait.", told)))
+        or AT.LF("No taxi at %s right now. Try again in a moment.", r.stop.name)
+    if r.outdated > 0 then msg = msg .. " " .. AT.LF("%s taxi(s) run another version.", r.outdated) end
     -- taxis that answered "no": say why, so the player knows whom to wait for
     local WHY = { elsewhere = "is in another zone", busy = "has a full queue", off = "has the taxi off",
                   noportal = "has no portal there", already = "is already in that city", combat = "is in combat",
@@ -1684,17 +1693,16 @@ function AT.NoTaxi(r)
         if WHY[n.why] and not seen[k] and #parts < 3 then
             seen[k] = true
             local where = n.at and AT.StopById[n.at] and AT.StopById[n.at].name
-            parts[#parts + 1] = AT.Short(n.name) .. " " .. ((n.why == "elsewhere" and where) and ("is in " .. where .. " - go there, or ask him to come") or WHY[n.why])
+            parts[#parts + 1] = AT.Short(n.name) .. " " .. ((n.why == "elsewhere" and where) and AT.LF("is in %s - go there, or ask him to come", where) or L[WHY[n.why]])
         end
     end
     if #parts > 0 then msg = msg .. " (" .. table.concat(parts, ", ") .. ".)" end
-    if r.join then msg = msg .. " No lone warlock could join your group now - or leave the group, then a warlock with his own helpers can take you." end
+    if r.join then msg = msg .. " " .. L["No lone warlock could join your group now - or leave the group, then a warlock with his own helpers can take you."] end
     -- a partner taxi (TaxiLink) serves this stop: offer it, one click away (/taxi link ride)
     local partner = AT.PartnerOffer and AT.PartnerOffer(r.stop)
     if partner then
         AT.lastPartnerOffer = partner
-        msg = msg .. " |cffc9a3ff" .. partner.addon .. "|r has a warlock there: " .. AT.Money(partner.price)
-            .. ". Type /taxi link ride to ask them."
+        msg = msg .. " " .. AT.LF("|cffc9a3ff%s|r has a warlock there: %s. Type /taxi link ride to ask them.", partner.addon, AT.Money(partner.price))
     end
     rideEnd("failed", msg)
     AT.Log("ride", "no taxi", r.stop.id, r.burst.sent .. " asked, " .. r.users .. " users")
@@ -1752,9 +1760,19 @@ end
 function AT.TakeBest()
     local r = AT.ride
     if not r or (r.state ~= "offers" and r.state ~= "accepted") then return end
+    if r.askingLeave then return end
     local o = pickOffer(r)
     if not o then
-        if r.state == "accepted" then rideEnd("failed", "The taxi did not invite you. Try again.") end
+        if r.state == "accepted" then rideEnd("failed", L["The taxi did not invite you. Try again."]) end
+        return
+    end
+    -- in a group: the taxi has to invite me, so now that one is found, ask to leave the group
+    if r.mustLeave and IsInGroup() and not o.join and StaticPopup_Show then
+        r.askingLeave = true
+        local what = AT.Short(o.name) .. " (" .. (o.kind == "portal" and L["portal"] or L["summon"]) .. ", "
+            .. ((o.price or 0) > 0 and AT.Money(o.price) or L["free"]) .. ")"
+        StaticPopup_Show("AZEROTHTAXI_LEAVE", string.format(L["Taxi found: %s. Leave your group to join it?"], what), nil, { id = r.id })
+        play(SND_SOFT)
         return
     end
     r.burst.stopped = true
@@ -1783,7 +1801,7 @@ function AT.Rate(stars)
     AzerothTaxiDB.myRatings[norm(r.chosen.name)] = { stars = stars, t = time(), name = r.chosen.name }
     send(r.chosen.name, "RT", r.id, stars)
     stat("ratingsGiven")
-    AT.Status("You rated |cffffffff" .. AT.Short(r.chosen.name) .. "|r " .. stars .. "/5. Ride finished - have a good trip!")
+    AT.Status(AT.LF("You rated |cffffffff%s|r %s/5. Ride finished - have a good trip!", AT.Short(r.chosen.name), stars))
     AT.Refresh()
 end
 
@@ -1793,8 +1811,8 @@ function AT.Pay()
     local r = AT.ride
     if not r or not r.chosen then return end
     local unit = AT.UnitOf(r.chosen.name)
-    if InCombatLockdown and InCombatLockdown() then AT.Say("Finish the fight first, then pay " .. AT.Short(r.chosen.name) .. "."); return end
-    if not unit or not near(unit) then AT.Say("Stand next to " .. r.chosen.name .. " to pay."); return end
+    if InCombatLockdown and InCombatLockdown() then AT.Say(AT.LF("Finish the fight first, then pay %s.", AT.Short(r.chosen.name))); return end
+    if not unit or not near(unit) then AT.Say(AT.LF("Stand next to %s to pay.", r.chosen.name)); return end
     if AzerothTaxiDB.thank and not r.thanked and DoEmote then
         r.thanked = true
         pcall(DoEmote, "THANK", unit)
@@ -1821,7 +1839,7 @@ local function clearRideLater(r)
         local done = r.rated and (GetTime() - (r.ratedAt or 0) > 15)
         if done or (not fight and GetTime() - started > RATE_KEEP) then
             if not r.rated and r.chosen then
-                AT.Status("Ride with |cffffffff" .. AT.Short(r.chosen.name) .. "|r finished (not rated). You can still rate it in the Ratings tab for a week.")
+                AT.Status(AT.LF("Ride with |cffffffff%s|r finished (not rated). You can still rate it in the Ratings tab for a week.", AT.Short(r.chosen.name)))
             end
             AT.ride = nil; AT.Refresh()
             return
@@ -1840,8 +1858,8 @@ function AT.TripDone(r, paid)
                                 wait = math.floor(GetTime() - r.at), kind = r.chosen.kind }
     trim(db.trips, 2000)
     stat("tripsDone")
-    AT.Status((paid and paid > 0 and ("You paid " .. AT.Money(paid) .. " to ") or "Free ride with ") .. "|cffffffff" .. AT.Short(r.chosen.name)
-        .. "|r. " .. "Rate the ride on the bar to finish.")
+    AT.Status((paid and paid > 0 and AT.LF("You paid %s to |cffffffff%s|r.", AT.Money(paid), AT.Short(r.chosen.name))
+        or AT.LF("Free ride with |cffffffff%s|r.", AT.Short(r.chosen.name))) .. " " .. L["Rate the ride on the bar to finish."])
     if AT.NetRideDone then AT.NetRideDone(r.id, r.chosen.kind or "summon", r.stop.id, r.chosen.name) end
     if not r.journaled then
         r.journaled = true
@@ -1852,8 +1870,7 @@ function AT.TripDone(r, paid)
         r.savedSaid = true
         local saved = r.flight - math.floor(GetTime() - r.at)
         if saved > 60 then
-            AT.Say("Nice ride! By flight path it would take about " .. AT.MinutesText(r.flight)
-                .. " - you saved " .. AT.MinutesText(saved) .. ".")
+            AT.Say(AT.LF("Nice ride! By flight path it would take about %s - you saved %s.", AT.MinutesText(r.flight), AT.MinutesText(saved)))
             AzerothTaxiDB.stats.savedSec = (AzerothTaxiDB.stats.savedSec or 0) + saved
         end
     end
@@ -1862,11 +1879,11 @@ function AT.TripDone(r, paid)
         r.state, r.paidAt = "portal", GetTime()
         AT.Refresh()
         C_Timer.After(180, function()
-            if AT.ride == r and r.state == "portal" then rideEnd("failed", "No portal came. Ask " .. r.chosen.name .. " or try again.") end
+            if AT.ride == r and r.state == "portal" then rideEnd("failed", AT.LF("No portal came. Ask %s or try again.", r.chosen.name)) end
         end)
         return
     end
-    rideEnd("paid", paid > 0 and ("Paid " .. AT.Money(paid) .. ". Have a good trip!") or "Free ride - have a good trip!")
+    rideEnd("paid", paid > 0 and AT.LF("Paid %s. Have a good trip!", AT.Money(paid)) or L["Free ride - have a good trip!"])
     if db.autoLeave and not r.join then
         C_Timer.After(3, function()
             if AT.ride == r and IsInGroup() then
@@ -1970,7 +1987,7 @@ function AT.FlightEstimate(stop)
     end)
     if ok and type(est) == "number" then return math.floor(est) end
 end
-function AT.MinutesText(sec) return sec and ("~" .. math.max(1, math.floor(sec / 60 + 0.5)) .. " min") or "" end
+function AT.MinutesText(sec) return sec and AT.LF("~%s min", math.max(1, math.floor(sec / 60 + 0.5))) or "" end
 
 -- Which stops the player stands at. A capital: anywhere inside it. A dungeon or a raid: only near its
 -- entrance (C.STOP_RADIUS yards). Anywhere else a warlock hosts his own custom stop.
@@ -2046,8 +2063,8 @@ function AT.HostChecks()
         local lvl = UnitLevel("player") or 0
         add(L["You are a warlock"], ritual or (test and "wait"),
             ritual and L["Ritual of Summoning, level 20."]
-            or (AT.IsWarlock() and (lvl < 20 and ("Ritual of Summoning comes at level 20 - you are " .. lvl .. ".")
-                or "Learn Ritual of Summoning at your warlock trainer."))
+            or (AT.IsWarlock() and (lvl < 20 and AT.LF("Ritual of Summoning comes at level 20 - you are %s.", lvl)
+                or L["Learn Ritual of Summoning at your warlock trainer."]))
             or L["Test mode."])
         local custom = station and station.kind == "custom"
         add(L["Your stop"], true, station and (custom and (L["Custom stop"] .. ": " .. station.name) or station.name)
@@ -2101,10 +2118,9 @@ function AT.SetTaxi(on)
         if AT.HostKind() == "mage" then
             local list = {}
             for _, c in ipairs(AT.KnownPortals()) do list[#list + 1] = c.name end
-            AT.Say("Portals |cff66ff44on|r: " .. (#list > 0 and table.concat(list, ", ") or "no portals learnt yet")
-                .. ". Travellers in your zone are sent to you.")
+            AT.Say(AT.LF("Portals |cff66ff44on|r: %s. Travellers in your zone are sent to you.", (#list > 0 and table.concat(list, ", ") or L["no portals learnt yet"])))
         else
-            AT.Say("Taxi |cff66ff44on|r" .. (s and (" at " .. s.name) or " - go to a city or a dungeon entrance to take passengers") .. ".")
+            AT.Say(s and AT.LF("Taxi |cff66ff44on|r at %s.", s.name) or L["Taxi |cff66ff44on|r - go to a city or a dungeon entrance to take passengers."])
             if s then AT.CallHelpers() end
         end
     else
@@ -2142,7 +2158,7 @@ function AT.StopHelping(why)
     AT.help.request = nil
     if was then
         AT.Say((why or L["You are not a helper any more"]) .. " (|cffff6666OFF|r). "
-            .. (IsInGroup() and "You stay in the group." or ""))
+            .. (IsInGroup() and L["You stay in the group."] or ""))
     end
     announce()
     AT.Refresh()
@@ -2240,7 +2256,7 @@ function AT.HelperNear(unit)
                 end
                 local yd = math.sqrt(((ax - bx) * w) ^ 2 + ((ay - by) * h) ^ 2)
                 if yd <= C.HELPER_RANGE then return true end
-                return false, math.floor(yd) .. " yd " .. L["away"]
+                return false, AT.LF("%s yd away", math.floor(yd))
             end
         end
     end
@@ -2427,8 +2443,8 @@ function AT.AskOffWarlock(sender, id, stopId, fromMap, prx, prn, joinField)
         OnCancel = function() no() end,
         timeout = 18, whileDead = false, hideOnEscape = true, preferredIndex = 3,
     }
-    StaticPopup_Show("AZEROTHTAXI_TAKE", AT.Short(sender) .. " wants a summon to " .. station.name .. ", where you stand, for "
-        .. AT.Money(AT.MyPrice()) .. ".\nThe players next to you can click the portal.\n\nTake him? (Your taxi turns on.)")
+    StaticPopup_Show("AZEROTHTAXI_TAKE", AT.LF("%s wants a summon to %s, where you stand, for %s.\nThe players next to you can click the portal.\n\nTake him? (Your taxi turns on.)",
+        AT.Short(sender), station.name, AT.Money(AT.MyPrice())))
     play(SND_HELP)
     C_Timer.After(18, no)
     AT.Log("host", "asked to take", sender, stopId)
@@ -2470,8 +2486,8 @@ local function onAccept(sender, id, stopId, from, leader)
         AT.host.joinFrom = { at = GetTime(), names = { sender, leader } }
         AT.host.queue[#AT.host.queue + 1] = e
         play(SND_FOUND)
-        AT.Say("Passenger: |cffffffff" .. sender .. "|r (" .. AT.Money(e.price) .. ") - his group helps: "
-            .. (AT.Same(leader, sender) and AT.Short(sender) or AT.Short(leader)) .. " invites you, accept it.")
+        AT.Say(AT.LF("Passenger: |cffffffff%s|r (%s) - his group helps: %s invites you, accept it.", sender, AT.Money(e.price),
+            (AT.Same(leader, sender) and AT.Short(sender) or AT.Short(leader))))
         e.invitedAt = GetTime()
         send(sender, "I", id)
         stat("passengers")
@@ -2483,7 +2499,7 @@ local function onAccept(sender, id, stopId, from, leader)
     end
     AT.host.queue[#AT.host.queue + 1] = e
     play(SND_FOUND)
-    AT.Say("Passenger: |cffffffff" .. sender .. "|r (" .. AT.Money(e.price) .. ").")
+    AT.Say(AT.LF("Passenger: |cffffffff%s|r (%s).", sender, AT.Money(e.price)))
     if AT.UnitOf(sender) then
         e.inGroup = true          -- already in my group: nothing to invite
         if not mage then for _, name in ipairs(AT.HelperNames()) do send(name, "HR", e.id) end end
@@ -2604,8 +2620,8 @@ function AT.RateLater(id, stars)
         stat("paxRatingsGiven")
         for i = #AT.host.toRate, 1, -1 do if AT.host.toRate[i].id == id then table.remove(AT.host.toRate, i) end end
     end
-    AT.Status("You rated |cffffffff" .. AT.Short(x.name) .. "|r " .. stars .. "/5 (" .. (x.as == "driver" and "driver" or "passenger")
-        .. "). If he is offline, he gets them when he is back online.")
+    AT.Status(AT.LF("You rated |cffffffff%s|r %s/5 (%s). If he is offline, he gets them when he is back online.", AT.Short(x.name), stars,
+        (x.as == "driver" and L["driver"] or L["passenger"])))
     AT.Refresh()
 end
 AT.host.toRate = {}   -- passengers the driver can rate now: { name, id, t }
@@ -2626,14 +2642,14 @@ function AT.RatePassenger(stars)
     toRateDone(x.id)
     send(x.name, "RP", x.id, stars)
     stat("paxRatingsGiven")
-    AT.Status("You rated |cffffffff" .. AT.Short(x.name) .. "|r " .. stars .. "/5. Ride finished.")
+    AT.Status(AT.LF("You rated |cffffffff%s|r %s/5. Ride finished.", AT.Short(x.name), stars))
     AT.Refresh()
 end
 
 function AT.SkipPassengerRating()
     if AT.SimRatePassenger and AT.SimRatePassenger(nil) then return end
     local x = table.remove(AT.host.toRate, 1)
-    if x then AT.Status("Ride with |cffffffff" .. AT.Short(x.name) .. "|r finished (not rated). You can still rate it in the Ratings tab for a week.") end
+    if x then AT.Status(AT.LF("Ride with |cffffffff%s|r finished (not rated). You can still rate it in the Ratings tab for a week.", AT.Short(x.name))) end
     AT.Refresh()
 end
 
@@ -2652,7 +2668,7 @@ local function recordPortal(e, received)
     AT.rateable[e.id] = e.name
     offerPaxRating(e)
     AT.Log("host", "portal paid", e.name, received)
-    AT.Status("|cffffffff" .. e.name .. "|r paid " .. AT.Money(received) .. " - open " .. AT.PortalName(e.stop) .. ", then rate him on the bar.")
+    AT.Status(AT.LF("|cffffffff%s|r paid %s - open %s, then rate him on the bar.", e.name, AT.Money(received), AT.PortalName(e.stop)))
     play(SND_FOUND)
     AT.Refresh()
 end
@@ -2689,9 +2705,9 @@ local function recordFare(e, received)
     AT.rateable[e.id] = e.name
     offerPaxRating(e)
     AT.Log("host", "paid", e.name, received)
-    AT.Status("|cffffffff" .. e.name .. "|r paid " .. AT.Money(received) .. "."
+    AT.Status(AT.LF("|cffffffff%s|r paid %s.", e.name, AT.Money(received))
         .. (e.price and received ~= e.price and (" |cffffd100(" .. L["you agreed on"] .. " " .. AT.Money(e.price) .. ")|r") or "")
-        .. " Rate him on the bar to finish the ride.")
+        .. " " .. L["Rate him on the bar to finish the ride."])
 end
 
 -- Pay a helper what they are owed. From a click.
@@ -2699,7 +2715,7 @@ function AT.PayHelper(name)
     local unit = AT.UnitOf(name)
     local owed = AzerothTaxiDB.owed[norm(name)]
     if not owed or owed.amount <= 0 then return end
-    if not unit or not near(unit) then AT.Say("Stand next to " .. name .. " to pay."); return end
+    if not unit or not near(unit) then AT.Say(AT.LF("Stand next to %s to pay.", name)); return end
     AT.payTo = { name = name, amount = owed.amount, kind = "helper" }
     pcall(InitiateTrade, unit)
 end
@@ -2739,8 +2755,8 @@ local function onHelperQuery(sender, id, stopId, map, fare)
         local st = AT.GetStop(stopId)
         local _, _, helper = AT.SplitSummon(fare or AT.SummonDefault())
         AT.help.called = { from = sender, stop = st and st.name or L["a custom stop"], t = GetTime(), share = helper }
-        AT.Alert("|cff59d9bfHELP WANTED|r - warlock " .. AT.Short(sender) .. " needs you at " .. (st and st.name or L["a custom stop"])
-            .. (helper and helper > 0 and (" (+" .. AT.Money(helper) .. " per summon)") or ""),
+        AT.Alert(AT.LF("|cff59d9bfHELP WANTED|r - warlock %s needs you at %s", AT.Short(sender), (st and st.name or L["a custom stop"]))
+            .. (helper and helper > 0 and (" " .. AT.LF("(+%s per summon)", AT.Money(helper))) or ""),
             { r = 0.35, g = 0.85, b = 0.75 }, SND_HELP)
         AT.Status(L["Accept his group invite, walk to him and wait: the bar glows when you click his portal."])
         if FlashClientIcon then pcall(FlashClientIcon) end
@@ -2751,8 +2767,8 @@ local function onHelperQuery(sender, id, stopId, map, fare)
     local stop = AT.GetStop(stopId)
     AT.help.request = { from = sender, id = id, stop = stop and stop.name or (custom and L["a custom stop"] or "?"), t = GetTime() }
     local _, _, helper = AT.SplitSummon(fare or AT.SummonDefault())
-    AT.Alert("|cff59d9bfHELP WANTED|r - warlock " .. AT.Short(sender) .. " " .. L["needs a helper at"] .. " " .. AT.help.request.stop
-        .. " (+" .. AT.Money(helper) .. " " .. L["per summon"] .. ")", { r = 0.35, g = 0.85, b = 0.75 }, SND_HELP)
+    AT.Alert(AT.LF("|cff59d9bfHELP WANTED|r - warlock %s needs a helper at %s", AT.Short(sender), AT.help.request.stop)
+        .. " " .. AT.LF("(+%s per summon)", AT.Money(helper)), { r = 0.35, g = 0.85, b = 0.75 }, SND_HELP)
     AT.Status(L["Click Help on your Azeroth Taxi bar."])
     if FlashClientIcon then pcall(FlashClientIcon) end
     stat("helpRequests")
@@ -2825,7 +2841,7 @@ function AT.AddPartnerPassenger(rider, stopId, rid, partner)
                 kind = "summon", partner = partner or "partner" }
     AT.host.queue[#AT.host.queue + 1] = e
     play(SND_FOUND)
-    AT.Say("Passenger from |cffc9a3ff" .. tostring(e.partner) .. "|r: |cffffffff" .. rider .. "|r (" .. AT.Money(e.price) .. ").")
+    AT.Say(AT.LF("Passenger from |cffc9a3ff%s|r: |cffffffff%s|r (%s).", tostring(e.partner), rider, AT.Money(e.price)))
     if AT.UnitOf(rider) then e.inGroup = true else invite(rider) end
     e.invitedAt = GetTime()
     stat("passengers")
@@ -3014,7 +3030,7 @@ local function onMessage(msg, sender, channel)
             r.noWhy = r.noWhy or {}
             r.noWhy[#r.noWhy + 1] = { name = sender, why = f[4], at = f[6] ~= "-" and f[6] or nil }
             AT.Log("ride", "no", sender, tostring(f[4]) .. " @" .. tostring(f[6]))
-            if f[4] == "blocked" then rideEnd("failed", "Taxis here do not take you: unpaid summons were reported.") end
+            if f[4] == "blocked" then rideEnd("failed", L["Taxis here do not take you: unpaid summons were reported."]) end
             if f[4] == "instance" and r.chosen and AT.Same(r.chosen.name, sender) and r.state == "group" then
                 rideEnd("failed", AT.Short(sender) .. " " .. L["went into a dungeon and stopped his taxi. Try another one."])
             end
@@ -3032,8 +3048,8 @@ local function onMessage(msg, sender, channel)
             elseif r.leader then
                 r.askLeader = r.leader
                 -- a message from the network never opens a chat box by itself: the player asks his leader
-                AT.Alert("Ask your group leader |cffffffff" .. AT.Short(r.leader) .. "|r to invite |cffffffff" .. r.chosen.name
-                    .. "|r - the warlock who summons you to " .. r.stop.name .. ".", { r = 1, g = 0.82, b = 0 })
+                AT.Alert(AT.LF("Ask your group leader |cffffffff%s|r to invite |cffffffff%s|r - the warlock who summons you to %s.",
+                    AT.Short(r.leader), r.chosen.name, r.stop.name), { r = 1, g = 0.82, b = 0 })
             end
             AT.Refresh()
         elseif r and r.id == id and r.state == "accepted" then
@@ -3054,7 +3070,7 @@ local function onMessage(msg, sender, channel)
             pr.list[#pr.list + 1] = { t = time(), stars = stars, from = sender }
             trim(pr.list, 500)
             stat("paxRatingsGot")
-            AT.Say(sender .. " rated you as a passenger " .. string.rep("*", stars) .. " (" .. stars .. "/5).")
+            AT.Say(AT.LF("%s rated you as a passenger %s (%s/5).", sender, string.rep("*", stars), stars))
             AT.Refresh()
         end
     elseif kind == "RT" then
@@ -3069,20 +3085,20 @@ local function onMessage(msg, sender, channel)
             rt.list[#rt.list + 1] = { t = time(), stars = stars, from = sender }
             trim(rt.list, 500)
             stat("ratingsGot")
-            AT.Say(sender .. " rated you " .. string.rep("*", stars) .. " (" .. stars .. "/5).")
+            AT.Say(AT.LF("%s rated you %s (%s/5).", sender, string.rep("*", stars), stars))
             AT.Refresh()
         end
     elseif kind == "OW" then
         -- the mage I took is on call: he logs in now
         if r and r.id == id and r.chosen and r.state == "accepted" then
             r.onCallAt = GetTime()
-            AT.Say("|cffffffff" .. AT.Short(r.chosen.name) .. "|r is on call and logging in now - about 2-3 minutes. Stay in this zone, the invite comes by itself.")
+            AT.Say(AT.LF("|cffffffff%s|r is on call and logging in now - about 2-3 minutes. Stay in this zone, the invite comes by itself.", AT.Short(r.chosen.name)))
             AT.Refresh()
         end
     elseif kind == "PO" then
         if r and r.id == id and r.state == "portal" then
             r.portalUp = GetTime()
-            AT.Alert("The portal to " .. r.stop.name .. " is open - click it now!", { r = 0.4, g = 0.7, b = 1 }, SND_ALERT)
+            AT.Alert(AT.LF("The portal to %s is open - click it now!", r.stop.name), { r = 0.4, g = 0.7, b = 1 }, SND_ALERT)
             -- WoW Forever layers: the group puts both on one layer, but it can take a few seconds.
             -- UnitPhaseReason tells when the mage is in another phase/layer than me.
             local function otherLayer()
@@ -3110,10 +3126,10 @@ local function onMessage(msg, sender, channel)
         if r and r.id == id and r.state == "group" then r.state = "arrived"; play(SND_FOUND); AT.Refresh() end
     elseif kind == "X" then
         if r and r.id == id and r.chosen and AT.Same(r.chosen.name, sender) then
-            if r.state == "accepted" then AT.TakeBest() else rideEnd("failed", sender .. " cancelled the ride.") end
+            if r.state == "accepted" then AT.TakeBest() else rideEnd("failed", AT.LF("%s cancelled the ride.", sender)) end
         end
         local e = queueFind(sender, id)
-        if e then queueRemove(e, "cancelled"); AT.Say(sender .. " left the queue.") end
+        if e then queueRemove(e, "cancelled"); AT.Say(AT.LF("%s left the queue.", sender)) end
         if AT.OnCallCancel then AT.OnCallCancel(sender, id) end
 
     -- warlock side
@@ -3205,8 +3221,8 @@ function AT.CheckInstance()
         AT.help.request = nil
         AT.helperPaused = true
         if w or db.helperChosen then
-            AT.Say("You entered a dungeon: helping is paused" .. (w and (" - you no longer help " .. AT.Short(w)) or "")
-                .. ". Warlocks see you again when you are out.")
+            AT.Say(w and AT.LF("You entered a dungeon: helping is paused - you no longer help %s. Warlocks see you again when you are out.", AT.Short(w))
+                or L["You entered a dungeon: helping is paused. Warlocks see you again when you are out."])
         end
     elseif not inside and AT.helperPaused then
         AT.helperPaused = nil
@@ -3231,23 +3247,23 @@ local function announceJoins()
                 local role
                 for _, e in ipairs(AT.host.queue) do if AT.Same(e.name, n) then
                     local st = AT.GetStop(e.stop)
-                    role = "|cffff8c26passenger|r" .. (st and (" to " .. st.name) or "")
+                    role = "|cffff8c26" .. L["passenger"] .. "|r" .. (st and (" " .. AT.LF("to %s", st.name)) or "")
                 end end
                 if not role and AT.ride and AT.ride.chosen and AT.Same(AT.ride.chosen.name, n) then
-                    role = AT.ride.chosen.kind == "portal" and "|cff66b2ffmage - your taxi|r" or "|cffb273ffwarlock - your taxi|r"
+                    role = AT.ride.chosen.kind == "portal" and ("|cff66b2ff" .. L["mage - your taxi"] .. "|r") or ("|cffb273ff" .. L["warlock - your taxi"] .. "|r")
                 end
-                if not role and AT.help.warlock and AT.Same(AT.help.warlock, n) then role = "|cffb273ffwarlock you help|r" end
+                if not role and AT.help.warlock and AT.Same(AT.help.warlock, n) then role = "|cffb273ff" .. L["warlock you help"] .. "|r" end
                 if not role then
-                    for _, h in pairs(AT.host.helpers) do if AT.Same(h.name, n) then role = "|cff59d9bfhelper|r" end end
+                    for _, h in pairs(AT.host.helpers) do if AT.Same(h.name, n) then role = "|cff59d9bf" .. L["helper"] .. "|r" end end
                 end
                 if not role then
                     local h = AT.hosts[norm(n) or ""]
-                    if h and h.role == "H" then role = "|cff59d9bfhelper|r"
-                    elseif h and h.role == "W" then role = "|cffb273ffwarlock|r"
-                    elseif h and h.role == "M" then role = "|cff66b2ffmage|r" end
+                    if h and h.role == "H" then role = "|cff59d9bf" .. L["helper"] .. "|r"
+                    elseif h and h.role == "W" then role = "|cffb273ff" .. L["warlock"] .. "|r"
+                    elseif h and h.role == "M" then role = "|cff66b2ff" .. L["mage"] .. "|r" end
                 end
-                if not role and AT.help.warlock then role = "|cffff8c26passenger or helper|r" end
-                AT.Status("|cffffffff" .. AT.Short(n) .. "|r joined the party" .. (role and (" - " .. role) or "") .. ".")
+                if not role and AT.help.warlock then role = "|cffff8c26" .. L["passenger or helper"] .. "|r" end
+                AT.Status(AT.LF("|cffffffff%s|r joined the party", AT.Short(n)) .. (role and (" - " .. role) or "") .. ".")
             end
         end
     end
@@ -3264,7 +3280,7 @@ local function onRoster()
             r.state = "group"
             AT.Log("ride", "in group", r.chosen.name)
         elseif not unit and (r.state == "group" or r.state == "arrived" or (r.state == "portal" and not r.portalUp)) and not IsInGroup() then
-            rideEnd("failed", "You left the taxi's group.")
+            rideEnd("failed", L["You left the taxi's group."])
         end
     end
     -- warlock: who of the queue is here, who left
@@ -3505,10 +3521,10 @@ local function onEvent(ev, a1, a2, a3, a4, a5, a6)
             local got, fare = tonumber(GetTargetTradeMoney()) or 0, tradeWith.entry.price or 0
             if got > fare * 2 and got - fare >= 5000 and got > (tradeWith.warned or 0) then
                 tradeWith.warned = got
-                AT.Alert("Careful: " .. AT.Short(tradeWith.entry.name) .. " put " .. AT.Money(got) .. " in the trade - the fare is "
-                    .. AT.Money(fare) .. ".", { r = 1, g = 0.45, b = 0.2 }, SND_ALERT)
-                AT.Say("|cffff7030Overpayment:|r " .. AT.Short(tradeWith.entry.name) .. " offers " .. AT.Money(got) .. " for a " .. AT.Money(fare)
-                    .. " ride. Large gifts from strangers can be bought gold - cancel the trade unless you know him.")
+                AT.Alert(AT.LF("Careful: %s put %s in the trade - the fare is %s.", AT.Short(tradeWith.entry.name), AT.Money(got),
+                    AT.Money(fare)), { r = 1, g = 0.45, b = 0.2 }, SND_ALERT)
+                AT.Say(AT.LF("|cffff7030Overpayment:|r %s offers %s for a %s ride. Large gifts from strangers can be bought gold - cancel the trade unless you know him.",
+                    AT.Short(tradeWith.entry.name), AT.Money(got), AT.Money(fare)))
                 AT.Log("trade", "overpaid", tradeWith.entry.name, got .. " for " .. fare)
             end
         end
@@ -3523,7 +3539,7 @@ local function onEvent(ev, a1, a2, a3, a4, a5, a6)
                     local db = AzerothTaxiDB
                     if t.side == "passenger" and delta < 0 and t.ride and t.ride.chosen then
                         if -delta ~= t.ride.chosen.price then
-                            AT.Say("You paid " .. AT.Money(-delta) .. " - the agreed fare was " .. AT.Money(t.ride.chosen.price) .. ".")
+                            AT.Say(AT.LF("You paid %s - the agreed fare was %s.", AT.Money(-delta), AT.Money(t.ride.chosen.price)))
                         end
                         send(t.ride.chosen.name, "P", t.ride.id, -delta)
                         AT.TripDone(t.ride, -delta)
@@ -3541,7 +3557,7 @@ local function onEvent(ev, a1, a2, a3, a4, a5, a6)
                         db.helps[#db.helps + 1] = { t = time(), warlock = t.name, amount = delta, stop = st and st.id or nil }
                         trim(db.helps, 2000)
                         AT.helpSession.earned = AT.helpSession.earned + delta
-                        AT.Say("You earned " .. AT.Money(delta) .. " helping " .. t.name .. ".")
+                        AT.Say(AT.LF("You earned %s helping %s.", AT.Money(delta), t.name))
                     end
                     AT.Refresh()
                 end)
@@ -3603,7 +3619,7 @@ local function onEvent(ev, a1, a2, a3, a4, a5, a6)
         -- passenger: through the portal into the capital
         local r = AT.ride
         if r and r.state == "portal" and zoneMap() == r.stop.map then
-            rideEnd("paid", "Welcome to " .. r.stop.name .. "!")
+            rideEnd("paid", AT.LF("Welcome to %s!", r.stop.name))
             AT.Log("ride", "portal arrived", r.stop.id)
             if AzerothTaxiDB.autoLeave then
                 C_Timer.After(2, function()
@@ -4084,10 +4100,10 @@ SlashCmdList.AZEROTHTAXI = function(input)
             local copper = plain and plain * 100 or ((tonumber(g) or 0) * 10000 + (tonumber(s) or 0) * 100)
             if AT.HostKind() == "mage" then
                 AT.SetPortalPrice(copper)
-                AT.Say("Your portal price: " .. AT.Money(AT.MyPortalPrice(), "free") .. ".")
+                AT.Say(AT.LF("Your portal price: %s.", AT.Money(AT.MyPortalPrice(), L["free"])))
             else
                 AT.SetPrice(copper)
-                AT.Say("Your price: " .. AT.Money(AT.MyPrice(), "free") .. ".")
+                AT.Say(AT.LF("Your price: %s.", AT.Money(AT.MyPrice(), L["free"])))
             end
         elseif cmd == "cancel" then AT.CancelRide()
         elseif (cmd == "test" or cmd == "demo" or cmd == "done" or cmd == "ask" or cmd == "sim") and not db.devTab then
@@ -4119,7 +4135,7 @@ SlashCmdList.AZEROTHTAXI = function(input)
         elseif cmd == "stats" then if AT.ShowTab then AT.ShowTab("earnings") end
         elseif cmd == "adchannel" then
             db.adChannel = rest ~= "" and rest or nil
-            AT.Say("Channel for your ads: |cffffd100" .. AT.ServicesName() .. "|r" .. (db.adChannel and "" or " (the game's own)") .. ".")
+            AT.Say(AT.LF("Channel for your ads: |cffffd100%s|r", AT.ServicesName()) .. (db.adChannel and "" or (" " .. L["(the game's own)"])) .. ".")
         elseif cmd == "link" then if AT.LinkCommand then AT.LinkCommand(rest) else AT.Say(L["TaxiLink is not in this build."]) end
         elseif cmd == "devpanel" and db.devTab then if AT.ShowDevPanel then AT.ShowDevPanel() end
         elseif cmd == "dev" and not C.DEV_BUILD and not AT.IsDev() and not db.devTab then
@@ -4141,7 +4157,7 @@ SlashCmdList.AZEROTHTAXI = function(input)
             local n = #(db.errors or {})
             if rest == "clear" then db.errors, db.errorsNew = {}, 0; AT.Say(L["Error log cleared."])
             else
-                AT.Say(n .. " error(s) logged. They are saved at /reload or logout. /taxi errors clear empties the log.")
+                AT.Say(AT.LF("%s error(s) logged. They are saved at /reload or logout. /taxi errors clear empties the log.", n))
                 for i = math.max(1, n - 4), n do
                     local e = db.errors[i]
                     print("  " .. e.first .. " x" .. (e.count or 1) .. ": " .. string.sub(e.msg, 1, 120))
@@ -4158,13 +4174,13 @@ SlashCmdList.AZEROTHTAXI = function(input)
             AT.Say(L["Bar position reset."])
         else
             AT.Say(L["commands:"])
-            print("  |cffffd100/taxi|r - open Azeroth Taxi")
-            print("  |cffffd100/taxi map|r, |cffffd100/taxi stats|r - the map, your statistics")
-            print("  |cffffd100/taxi on|r, |cffffd100/taxi off|r - warlock or mage: start / stop hosting")
-            print("  |cffffd100/taxi helper|r - become a helper, or stop helping")
-            print("  |cffffd100/taxi price 60s|r - warlock or mage: your price")
-            print("  |cffffd100/taxi cancel|r - cancel your ride")
-            print("  |cffffd100/taxi tour|r, |cffffd100/taxi tutorial|r, |cffffd100/taxi welcome|r - quick tour, how it works, the roles")
+            print("  |cffffd100/taxi|r - " .. L["open Azeroth Taxi"])
+            print("  |cffffd100/taxi map|r, |cffffd100/taxi stats|r - " .. L["the map, your statistics"])
+            print("  |cffffd100/taxi on|r, |cffffd100/taxi off|r - " .. L["warlock or mage: start / stop hosting"])
+            print("  |cffffd100/taxi helper|r - " .. L["become a helper, or stop helping"])
+            print("  |cffffd100/taxi price 60s|r - " .. L["warlock or mage: your price"])
+            print("  |cffffd100/taxi cancel|r - " .. L["cancel your ride"])
+            print("  |cffffd100/taxi tour|r, |cffffd100/taxi tutorial|r, |cffffd100/taxi welcome|r - " .. L["quick tour, how it works, the roles"])
             if db.devTab then
                 print("  |cffffd100/taxi test|r - test mode on/off; |cffffd100/taxi test mage|r - test portals with any class")
                 print("  |cffffd100/taxi demo|r - invented data for screenshots")
@@ -4172,12 +4188,12 @@ SlashCmdList.AZEROTHTAXI = function(input)
                 print("  |cffffd100/taxi ask Name Surname org|r - ask one player directly (stop id optional)")
                 print("  |cffffd100/taxi done|r - test mode, warlock: mark the next passenger as summoned")
             end
-            print("  |cffffd100/taxi errors|r - the error log")
-            print("  |cffffd100/taxi bug|r - report a bug or an idea")
-            print("  |cffffd100/taxi oncall|r - mages: go on call here, log out, play another character - it calls you when a traveller comes")
-            print("  |cffffd100/taxi pitch|r - tell your target about Azeroth Taxi (s: General, y: yell) - you press Enter")
-            print("  |cffffd100/taxi adchannel <name>|r - the channel for your ads (default: General, /1); /taxi adchannel alone resets it")
-            print("  |cffffd100/taxi options|r, |cffffd100/taxi reset|r - options, reset the bar's position")
+            print("  |cffffd100/taxi errors|r - " .. L["the error log"])
+            print("  |cffffd100/taxi bug|r - " .. L["report a bug or an idea"])
+            print("  |cffffd100/taxi oncall|r - " .. L["mages: go on call here, log out, play another character - it calls you when a traveller comes"])
+            print("  |cffffd100/taxi pitch|r - " .. L["tell your target about Azeroth Taxi (s: General, y: yell) - you press Enter"])
+            print("  |cffffd100/taxi adchannel <name>|r - " .. L["the channel for your ads (default: General, /1); /taxi adchannel alone resets it"])
+            print("  |cffffd100/taxi options|r, |cffffd100/taxi reset|r - " .. L["options, reset the bar's position"])
         end
     end)
 end
@@ -4336,7 +4352,7 @@ function AT.Advertise()
     local kind = AT.HostKind()
     if not kind then return end
     if AT.AdCooldown() > 0 then
-        AT.Say("One ad every " .. math.floor(AD_COOLDOWN / 60) .. " minutes - next in " .. AT.AdCooldown() .. " s.")
+        AT.Say(AT.LF("One ad every %s minutes - next in %s s.", math.floor(AD_COOLDOWN / 60), AT.AdCooldown()))
         return
     end
     if not ChatFrame_OpenChat then return end
@@ -4344,14 +4360,13 @@ function AT.Advertise()
     local function needJoin(why)
         local svc = AT.ServicesName()
         ChatFrame_OpenChat("/join " .. svc)
-        AT.Say("First join the " .. svc .. " channel: |cffffd100/join " .. svc .. "|r is in your chat box - press |cffffd100Enter|r, "
-            .. "then click Advertise again. (Another channel? |cffffd100/taxi adchannel <name>|r)")
+        AT.Say(AT.LF("First join the %s channel: |cffffd100/join %s|r is in your chat box - press |cffffd100Enter|r, then click Advertise again. (Another channel? |cffffd100/taxi adchannel <name>|r)", svc, svc))
         AT.Log("ad", "not in services", why)
     end
     local ch, off = AT.ServicesChannel()
     if not ch then needJoin("not joined"); return end
     if off then
-        AT.Say("The " .. AT.ServicesName() .. " channel is off here. Try again in another zone, or pick a channel: /taxi adchannel <name>.")
+        AT.Say(AT.LF("The %s channel is off here. Try again in another zone, or pick a channel: /taxi adchannel <name>.", AT.ServicesName()))
         AT.Log("ad", "services off here")
         return
     end
@@ -4365,12 +4380,12 @@ function AT.Advertise()
         if eb and kindNow ~= "CHANNEL" then
             eb:SetText("")
             if ChatEdit_OnEscape then pcall(ChatEdit_OnEscape, eb) end
-            AT.Say(AT.ServicesName() .. " is not active here. Try again in another zone, or pick a channel: /taxi adchannel <name>.")
+            AT.Say(AT.LF("%s is not active here. Try again in another zone, or pick a channel: /taxi adchannel <name>.", AT.ServicesName()))
             AT.Log("ad", "box is " .. tostring(kindNow))
             return
         end
         AT.adAt = GetTime()
-        AT.Say("The ad is in your chat box - press |cffffd100Enter|r to post it in " .. AT.ServicesName() .. ", or |cffffd100Esc|r to drop it.")
+        AT.Say(AT.LF("The ad is in your chat box - press |cffffd100Enter|r to post it in %s, or |cffffd100Esc|r to drop it.", AT.ServicesName()))
         AT.Log("ad", "opened", ch)
         if AT.Refresh then AT.Refresh() end
         C_Timer.After(AD_COOLDOWN + 0.5, function() if AT.Refresh then AT.Refresh() end end)
@@ -4460,7 +4475,7 @@ end
 -- the player's Send
 function AT.SubmitReport(text, withLog)
     text = tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", "")
-    if text == "" then return nil, "Write a few words about what happened first." end
+    if text == "" then return nil, L["Write a few words about what happened first."] end
     local db = AzerothTaxiDB
     db.reports = db.reports or {}
     local full = AT.BuildReport(text, withLog)
@@ -4565,9 +4580,8 @@ function AT.Pitch(mode)
         ChatFrame_OpenChat("/y [Azeroth Taxi] " .. pick(YELL, "y"))
     elseif mode == "s" or mode == "services" then
         local ch, off = AT.ServicesChannel()
-        if not ch then AT.Say("You are not in the " .. AT.ServicesName() .. " channel: /join " .. AT.ServicesName()
-            .. " (another name in your language? /taxi adchannel <name>)"); return end
-        if off then AT.Say("The " .. AT.ServicesName() .. " channel is off here."); return end
+        if not ch then AT.Say(AT.LF("You are not in the %s channel: /join %s (another name in your language? /taxi adchannel <name>)", AT.ServicesName(), AT.ServicesName())); return end
+        if off then AT.Say(AT.LF("The %s channel is off here.", AT.ServicesName())); return end
         ChatFrame_OpenChat("/" .. ch .. " " .. AT.MakeAd(nil, AT.HostKind() == "mage"))
     else
         if not (UnitExists("target") and UnitIsPlayer("target")) or UnitIsUnit("target", "player") then
@@ -4578,7 +4592,7 @@ function AT.Pitch(mode)
         local name = AT.FullName("target")
         local _, class = UnitClass("target")
         local key = norm(name) or name
-        if AT.pitchTold[key] then AT.Say("You already told " .. AT.Short(name) .. " this session - once is enough.") end
+        if AT.pitchTold[key] then AT.Say(AT.LF("You already told %s this session - once is enough.", AT.Short(name))) end
         AT.pitchTold[key] = true
         local list = PITCH[class] or PITCH.OTHER
         local text = pick(list, class or "OTHER")
@@ -4690,8 +4704,7 @@ function AT.GoOnCall()
     db.onCall[key] = { name = me, kind = "mage", map = zoneMap(), zone = str(GetRealZoneText and GetRealZoneText()) or "?",
                        price = AT.MyPortalPrice(), t = time() }
     db.taxiOn = false
-    AT.Say("On call |cff66ff44on|r in " .. db.onCall[key].zone .. ". Log out here and play another character of this account: "
-        .. "travellers in this zone who want a portal can take you, and that character tells you to log over. /taxi oncall again: off.")
+    AT.Say(AT.LF("On call |cff66ff44on|r in %s. Log out here and play another character of this account: travellers in this zone who want a portal can take you, and that character tells you to log over. /taxi oncall again: off.", db.onCall[key].zone))
     AT.Refresh()
 end
 
@@ -4738,8 +4751,8 @@ local function nag()
             local oc = db.onCall[key]
             local p = fresh[1]
             local stop = AT.StopById[p.stop]
-            AT.Alert("A traveller waits for your mage: " .. AT.Short(p.name) .. " wants a portal to " .. (stop and stop.name or "?")
-                .. ". Log over to " .. AT.Short(oc and oc.name or key) .. " now!", { r = 0.4, g = 0.7, b = 1 }, SND_ALERT)
+            AT.Alert(AT.LF("A traveller waits for your mage: %s wants a portal to %s. Log over to %s now!", AT.Short(p.name), (stop and stop.name or "?"),
+                AT.Short(oc and oc.name or key)), { r = 0.4, g = 0.7, b = 1 }, SND_ALERT)
             nagging = true
             C_Timer.After(30, nag)
             return
@@ -4772,7 +4785,7 @@ function AT.OnCallCancel(sender, id)
         for i = #list, 1, -1 do
             if list[i].id == id and AT.SameLoose(list[i].name, sender) then
                 table.remove(list, i)
-                AT.Say(AT.Short(sender) .. " does not wait for your mage any more.")
+                AT.Say(AT.LF("%s does not wait for your mage any more.", AT.Short(sender)))
             end
         end
         if #list == 0 then db.onCallPending[key] = nil end
@@ -4807,7 +4820,7 @@ function AT.OnCallResume()
             if not e.inGroup and queueFind(e.name, e.id) then queueRemove(e, "never joined the group (on call)") end
         end)
     end
-    AT.Alert("On call: " .. #fresh .. " traveller(s) waiting - invites sent. Portals are on; open them as usual.",
+    AT.Alert(AT.LF("On call: %s traveller(s) waiting - invites sent. Portals are on; open them as usual.", #fresh),
         { r = 0.4, g = 0.7, b = 1 }, SND_ALERT)
     AT.Log("oncall", "resumed", #fresh)
     announce()
@@ -5035,15 +5048,15 @@ function AT.HostInvite()
     db.hostAsk[me] = a
     local total = AT.DemandDay()
     local text = (kind == "warlock"
-        and "You are a warlock: players pay gold for a summon.\n\nSwitch on your taxi and travellers find you on the map. You keep playing - the addon calls you when someone needs a summon."
-        or "You are a mage: players pay gold for a portal.\n\nSwitch on your taxi and travellers near you find you on the map. You keep playing - the addon calls you when someone needs a portal.")
+        and L["You are a warlock: players pay gold for a summon.\n\nSwitch on your taxi and travellers find you on the map. You keep playing - the addon calls you when someone needs a summon."]
+        or L["You are a mage: players pay gold for a portal.\n\nSwitch on your taxi and travellers near you find you on the map. You keep playing - the addon calls you when someone needs a portal."])
     if total > 0 then
         local top = AT.DemandTopText and AT.DemandTopText(3600, 3)
-        text = text .. "\n\n" .. total .. (total == 1 and " traveller" or " travellers") .. " looked for a ride in the last hour"
+        text = text .. "\n\n" .. (total == 1 and AT.LF("%s traveller looked for a ride in the last hour", total) or AT.LF("%s travellers looked for a ride in the last hour", total))
             .. (top and (":\n|cffff8c26" .. top .. "|r") or ".")
     end
     local done = AT.NetRides and #AT.NetRides(24) or 0
-    if done > 0 then text = text .. "\n" .. done .. (done == 1 and " ride was" or " rides were") .. " done in the network today." end
+    if done > 0 then text = text .. "\n" .. (done == 1 and AT.LF("%s ride was done in the network today.", done) or AT.LF("%s rides were done in the network today.", done)) end
     StaticPopupDialogs["AZEROTHTAXI_HOST_INVITE"] = {
         text = "|cffffd100Azeroth Taxi|r\n\n" .. text,
         button1 = L["Show me"], button2 = L["Not now"],
@@ -5224,14 +5237,14 @@ function AT.DemandNudge()
     local share = kind == "mage" and price or select(2, AT.SplitSummon(price))
     local here = AT.Station()
     local atBest = best and here and here.id == best.st.id
-    AT.Say(total .. " travellers looked for a " .. (kind == "mage" and "ride to a capital" or "summon")
-        .. " in the last hour: " .. (AT.DemandTopText(3600, 3, filter) or "") .. ". "
-        .. "Switch your taxi on and they find you: |cffffd100/taxi|r, Host tab. (Options: turn these notes off.)")
+    AT.Say((kind == "mage" and AT.LF("%s travellers looked for a ride to a capital in the last hour: %s.", total, (AT.DemandTopText(3600, 3, filter) or ""))
+        or AT.LF("%s travellers looked for a summon in the last hour: %s.", total, (AT.DemandTopText(3600, 3, filter) or ""))) .. " "
+        .. L["Switch your taxi on and they find you: |cffffd100/taxi|r, Host tab. (Options: turn these notes off.)"])
     -- and a question on screen: where most wait, about what it pays, one click to act
     if best and StaticPopupDialogs and StaticPopup_Show then
         StaticPopupDialogs["AZEROTHTAXI_NUDGE"] = {
             text = "%s",
-            button1 = atBest and "Taxi on here" or "Show on map", button2 = L["Not now"], button3 = L["Don't ask again"],
+            button1 = atBest and L["Taxi on here"] or L["Show on map"], button2 = L["Not now"], button3 = L["Don't ask again"],
             OnAccept = function()
                 if atBest then AT.SetTaxi(true)
                 elseif AT.ShowStopOnMap then AT.ShowStopOnMap(best.st.id) end
@@ -5239,9 +5252,9 @@ function AT.DemandNudge()
             OnAlt = function() db.nudgeOff = true; AT.Say(L["Taxi notes off. Options: turn them on again."]) end,
             timeout = 60, whileDead = false, hideOnEscape = true, preferredIndex = 3,
         }
-        StaticPopup_Show("AZEROTHTAXI_NUDGE", best.n .. " travellers wanted " .. best.st.name .. " in the last hour.\n"
-            .. (kind == "mage" and "A portal" or "A summon") .. " there pays you about " .. AT.Money(share) .. " each."
-            .. (atBest and "\n\nYou stand there now: switch your taxi on?" or "\n\nHost a taxi there and they find you."))
+        StaticPopup_Show("AZEROTHTAXI_NUDGE", AT.LF("%s travellers wanted %s in the last hour.", best.n, best.st.name) .. "\n"
+            .. (kind == "mage" and AT.LF("A portal there pays you about %s each.", AT.Money(share)) or AT.LF("A summon there pays you about %s each.", AT.Money(share)))
+            .. "\n\n" .. (atBest and L["You stand there now: switch your taxi on?"] or L["Host a taxi there and they find you."]))
     end
     AT.Log("nudge", kind, total)
 end

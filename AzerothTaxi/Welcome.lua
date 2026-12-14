@@ -361,7 +361,7 @@ local function mapAndList()
             d:SetStatus(r[1])
             local t = S.Text(m.list, "GameFontNormal", r[2], S.GOLD)
             t:SetPoint("LEFT", d, "RIGHT", 8, 6)
-            local i2 = S.Text(m.list, "GameFontHighlightSmall", r[3], S.TEXT)
+            local i2 = S.Text(m.list, "GameFontHighlightSmall", L[r[3]], S.TEXT)
             i2:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -1)
         end
         stage.demo = m
@@ -424,9 +424,9 @@ local TRACKS = {
               scene = function()
                   portrait("warlock", 110, 130, 56)
                   courier(140, 130, 300, 130, S.ROLE.helper, 0)
-                  local t = caption("HELP WANTED", 360, 200, S.ROLE.helper); pulse(t, 0.3, 0.5)
+                  local t = caption(L["HELP WANTED"], 360, 200, S.ROLE.helper); pulse(t, 0.3, 0.5)
                   demoButton(330, 120, L["Help"], "primary")
-                  actor("button", 450, 120, nil, "No thanks"):SetAlpha(0.8)
+                  actor("button", 450, 120, nil, L["No thanks"]):SetAlpha(0.8)
                   local _, _, helper = AT.SplitSummon(AT.SummonDefault())
                   local plus = caption("+" .. AT.Money(helper), 360, 60, S.GOLD); pulse(plus, 0.2, 0.5)
               end },

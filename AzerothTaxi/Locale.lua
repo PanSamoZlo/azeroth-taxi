@@ -32,7 +32,7 @@ end
 -- read); Russian is only offered on a Russian client.
 local FOLD_PL = { ["ą"] = "a", ["ć"] = "c", ["ę"] = "e", ["ł"] = "l", ["ń"] = "n", ["ó"] = "o", ["ś"] = "s", ["ź"] = "z", ["ż"] = "z",
                   ["Ą"] = "A", ["Ć"] = "C", ["Ę"] = "E", ["Ł"] = "L", ["Ń"] = "N", ["Ó"] = "O", ["Ś"] = "S", ["Ź"] = "Z", ["Ż"] = "Z" }
-AT.PL_NO_ACCENTS = true
+AT.PL_NO_ACCENTS = true   -- the game fonts of non-Polish clients have no ą ę ł ś ż: fold them to a e l s z
 local function foldPolish(s)
     return (s:gsub("[\196\197\195][\128-\191]", function(c) return FOLD_PL[c] or c end))
 end
@@ -44,7 +44,6 @@ local cache = {}
 -- Texts already on screen change after a /reload.
 function AT.SetLanguage(code)
     if not code or code == "auto" then code = clientLanguage() end
-    if code == "ruRU" and clientLanguage() ~= "ruRU" then code = "enUS" end   -- no Cyrillic in the other clients' fonts
     AT.LANG = code
     cache = {}
 end
@@ -60,3 +59,11 @@ local L = setmetatable({}, { __index = function(_, key)
     return v
 end })
 AT.L = L
+
+-- a text with values in it: AT.LF("%s summons helped", n). The translation keeps the %s in its own order.
+function AT.LF(fmt, ...)
+    local t = L[fmt]
+    local ok, out = pcall(string.format, t, ...)
+    if ok then return out end
+    return (pcall(string.format, fmt, ...)) and string.format(fmt, ...) or fmt
+end

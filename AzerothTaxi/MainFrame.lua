@@ -165,18 +165,18 @@ local function buildFrame()
         local dr, dn, dnext = AT.DriverRank()
         local pr, pn, pnext = AT.PaxRank()
         local hr, hn, hnext = AT.HelperRank()
-        local function prog(n, at) return at and (n .. " / " .. at) or (n .. "  top") end
-        S.TipTitle("Your rating")
-        S.TipText("Stars come from the players you rode with, after each ride.", S.GRAY)
-        S.TipHead("Stars")
-        if dn > 0 or (dn0 or 0) > 0 then S.TipRow("As a driver", (davg and string.format("%.1f", davg) or "-") .. "  (" .. (dn0 or 0) .. " ratings)", S.TEXT, S.ROLE.warlock) end
-        S.TipRow("As a passenger", (avg and string.format("%.1f", avg) or "-") .. "  (" .. (n or 0) .. " ratings)", S.TEXT, S.ROLE.passenger)
-        S.TipHead("Ranks - they grow with every ride")
-        if AT.IsWarlock() or AT.IsMage() or dn > 0 then S.TipRow("Driver: " .. dr, prog(dn, dnext), S.TEXT, S.ROLE.warlock) end
-        S.TipRow("Passenger: " .. pr, prog(pn, pnext), S.TEXT, S.ROLE.passenger)
-        S.TipRow("Helper: " .. hr, prog(hn, hnext), S.TEXT, S.ROLE.helper)
+        local function prog(n, at) return at and (n .. " / " .. at) or (n .. "  " .. L["top"]) end
+        S.TipTitle(L["Your rating"])
+        S.TipText(L["Stars come from the players you rode with, after each ride."], S.GRAY)
+        S.TipHead(L["Stars"])
+        if dn > 0 or (dn0 or 0) > 0 then S.TipRow(L["As a driver"], (davg and string.format("%.1f", davg) or "-") .. "  " .. AT.LF("(%s ratings)", dn0 or 0), S.TEXT, S.ROLE.warlock) end
+        S.TipRow(L["As a passenger"], (avg and string.format("%.1f", avg) or "-") .. "  " .. AT.LF("(%s ratings)", n or 0), S.TEXT, S.ROLE.passenger)
+        S.TipHead(L["Ranks - they grow with every ride"])
+        if AT.IsWarlock() or AT.IsMage() or dn > 0 then S.TipRow(AT.LF("Driver: %s", dr), prog(dn, dnext), S.TEXT, S.ROLE.warlock) end
+        S.TipRow(AT.LF("Passenger: %s", pr), prog(pn, pnext), S.TEXT, S.ROLE.passenger)
+        S.TipRow(AT.LF("Helper: %s", hr), prog(hn, hnext), S.TEXT, S.ROLE.helper)
         GameTooltip:AddLine(" ")
-        S.TipHint("Click: all ratings and ranks")
+        S.TipHint(L["Click: all ratings and ranks"])
         GameTooltip:Show()
     end)
     score:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -382,13 +382,13 @@ local function paintTabs()
     -- two lines, picked by who looks: a driver sees his driver line first; everyone sees the passenger
     -- line; a helper (or anyone who cannot host) sees his helper rank under it
     local hr, hn = AT.HelperRank()
-    local hline = S.Hex(S.ROLE.helper) .. "Helper|r " .. GOLD .. hr .. "|r" .. GRAY .. " (" .. hn .. " helped)|r"
+    local hline = S.Hex(S.ROLE.helper) .. L["Helper"] .. "|r " .. GOLD .. hr .. "|r" .. GRAY .. " " .. AT.LF("(%s helped)", hn) .. "|r"
     if rides > 0 or (n or 0) > 0 then
         win.scoreD:SetText(scoreLine(L["Driver"], avg, n, drank))
         win.scoreP:SetText(pline)
     elseif AT.IsWarlock() or AT.IsMage() then
         win.scoreD:SetText(pline)
-        win.scoreP:SetText(GRAY .. "Driver: host your first taxi to get a rank|r")
+        win.scoreP:SetText(GRAY .. L["Driver: host your first taxi to get a rank"] .. "|r")
     else
         win.scoreD:SetText(pline)
         win.scoreP:SetText(hline)
@@ -478,7 +478,7 @@ function AT.PinStop(s)
         end)
     end
     AT.Say(s.name .. (s.host and (" (" .. AT.Short(s.host) .. ")") or "") .. ": " .. coordText(s)
-        .. (ok and " - pin set on your world map (M)." or "."))
+        .. (ok and (" - " .. L["pin set on your world map (M)."]) or "."))
 end
 
 -- who to whisper about a stop: the cheapest warlock, else the cheapest mage, else anyone hosting there
@@ -496,10 +496,10 @@ local function whisperTo(name)
 end
 
 local function statusText(st)
-    if st.ready > 0 then return S.Hex(S.ROLE.warlock) .. st.ready .. " ready|r", "ready" end
-    if st.partial > 0 then return S.Hex(S.ROLE.warlock) .. st.partial .. " need helpers|r", "partial" end
-    if st.mages > 0 then return S.Hex(S.ROLE.mage) .. st.mages .. (st.mages > 1 and " mages" or " mage") .. " - portals to capitals|r", "mage" end
-    if st.helpers > 0 then return GRAY .. "no taxi|r - " .. S.Hex(S.ROLE.helper) .. st.helpers .. (st.helpers > 1 and " helpers" or " helper") .. " here|r", "none" end
+    if st.ready > 0 then return S.Hex(S.ROLE.warlock) .. AT.LF("%s ready", st.ready) .. "|r", "ready" end
+    if st.partial > 0 then return S.Hex(S.ROLE.warlock) .. AT.LF("%s need helpers", st.partial) .. "|r", "partial" end
+    if st.mages > 0 then return S.Hex(S.ROLE.mage) .. AT.LF(st.mages > 1 and "%s mages - portals to capitals" or "%s mage - portals to capitals", st.mages) .. "|r", "mage" end
+    if st.helpers > 0 then return GRAY .. L["no taxi"] .. "|r - " .. S.Hex(S.ROLE.helper) .. AT.LF(st.helpers > 1 and "%s helpers here" or "%s helper here", st.helpers) .. "|r", "none" end
     return GRAY .. "-|r", "none"
 end
 
@@ -585,8 +585,8 @@ local function renderTravel()
         local f = travel.filter or "all"
         local customView = f == "custom" or string.find(f, "^c[cz]:")
         travel.empty:SetText(#list > 0 and "" or (customView
-            and "No custom stops right now.\n\nWhen a warlock hosts somewhere other than a capital, dungeon or raid, the spot shows up here."
-            or "Nothing matches."))
+            and L["No custom stops right now.\n\nWhen a warlock hosts somewhere other than a capital, dungeon or raid, the spot shows up here."]
+            or L["Nothing matches."]))
         travel.empty:SetShown(#list == 0)
     end
     local maxOffset = math.max(0, #list - ROWS)
@@ -617,8 +617,8 @@ local function renderTravel()
             row.head:Show(); row.body:Hide()
             row.bg:SetColorTexture(0.16, 0.12, 0.06, 1)
             row.headText:SetText(item.text)
-            row.headCount:SetText(item.count .. (item.key == "city" and " cities" or (item.key == "raid" and " raids"
-                or (item.key == "custom" and " warlocks away from the stops" or " dungeons"))))
+            row.headCount:SetText(AT.LF(item.key == "city" and "%s cities" or (item.key == "raid" and "%s raids"
+                or (item.key == "custom" and "%s warlocks away from the stops" or "%s dungeons")), item.count))
             row.arrow:SetText(AzerothTaxiDB.collapsed[item.key] and "+" or "-")
         else
             row:Show()
@@ -632,7 +632,7 @@ local function renderTravel()
                 row.level:SetText(GRAY .. "60|r")
                 row.terr:Hide()
                 row.zone:SetText(GRAY .. "Mount Hyjal|r")
-                row.status:SetText(GRAY .. "opens 9 Dec|r"); row.dot:SetStatus("none")
+                row.status:SetText(GRAY .. L["opens 9 Dec"] .. "|r"); row.dot:SetStatus("none")
                 row.price:SetText("")
                 row.go:Hide()
                 row.mapBtn:Hide()
@@ -641,8 +641,8 @@ local function renderTravel()
                 row.thumb:SetShown(drawn and true or false)
                 row.art:SetShown(not drawn)
                 if not drawn then AT.SetStopArt(row.art, s, true) end
-                row.name:SetText(GOLD .. s.name .. "|r" .. (s.new and " |cff40ff40NEW|r" or "")
-                    .. (s.kind == "custom" and (" " .. S.Hex(s.role == "M" and S.ROLE.mage or S.ROLE.warlock) .. "by " .. AT.Short(s.host) .. "|r") or ""))
+                row.name:SetText(GOLD .. s.name .. "|r" .. (s.new and (" |cff40ff40" .. L["NEW"] .. "|r") or "")
+                    .. (s.kind == "custom" and (" " .. S.Hex(s.role == "M" and S.ROLE.mage or S.ROLE.warlock) .. AT.LF("by %s", AT.Short(s.host)) .. "|r") or ""))
                 local lc = s.min and S.LevelColor(s.min) or S.TEXT
                 row.level:SetText(s.kind == "custom" and "" or (s.min and (s.min .. (s.max and s.max ~= s.min and ("-" .. s.max) or "")) or "-"))
                 row.mapBtn:SetShown(s.kind == "custom")
@@ -655,10 +655,10 @@ local function renderTravel()
                 local text, key = statusText(st)
                 local price = st.best and st.best.price
                 local hereName = travel.hereCity and AT.GetStop(travel.hereCity)
-                hereName = hereName and hereName.name or "here"
+                hereName = hereName and hereName.name or L["here"]
                 if s.kind == "city" and travel.hereMages > 0 and travel.hereCity ~= s.id and key == "none" then
                     -- a mage where I stand can send me to this capital
-                    text, key = S.Hex(S.ROLE.mage) .. "portal from " .. hereName .. "|r", "mage"
+                    text, key = S.Hex(S.ROLE.mage) .. AT.LF("portal from %s", hereName) .. "|r", "mage"
                     price = travel.herePortal
                 elseif key == "none" and magesHere > 0 then
                     -- mages standing in this capital (or at this stop): they send players next to them
@@ -666,20 +666,20 @@ local function renderTravel()
                     local me = travel.meMage and s.id == travel.hereCity
                     local others = magesHere - (me and 1 or 0)
                     if me then
-                        text = S.Hex(S.ROLE.mage) .. "you host portals here|r" .. (others > 0 and (GRAY .. " +" .. others .. "|r") or "")
+                        text = S.Hex(S.ROLE.mage) .. L["you host portals here"] .. "|r" .. (others > 0 and (GRAY .. " +" .. others .. "|r") or "")
                     else
-                        text = S.Hex(S.ROLE.mage) .. others .. (others == 1 and " mage" or " mages") .. " here|r"
-                            .. (s.id ~= travel.hereCity and (GRAY .. " - portals from " .. s.name .. "|r") or "")
+                        text = S.Hex(S.ROLE.mage) .. AT.LF(others == 1 and "%s mage here" or "%s mages here", others) .. "|r"
+                            .. (s.id ~= travel.hereCity and (GRAY .. " - " .. AT.LF("portals from %s", s.name) .. "|r") or "")
                     end
                     key = "mage"
                 end
-                if st.demand > 0 then text = text .. " |cffff8020" .. st.demand .. " waiting|r" end
+                if st.demand > 0 then text = text .. " |cffff8020" .. AT.LF("%s waiting", st.demand) .. "|r" end
                 row.status:SetText(text)
                 row.dot:SetStatus(st.demand > 0 and key == "none" and "demand" or key)
                 row.price:SetText(price and AT.Money(price) or GRAY .. "-|r")
                 row.go:Show()
                 local mine = r and r.stop.id == s.id and AT.RideActive()
-                row.go:SetText(mine and "Cancel" or (s.kind == "city" and "Take me" or "Summon me"))
+                row.go:SetText(mine and L["Cancel"] or (s.kind == "city" and L["Take me"] or L["Summon me"]))
                 row.go:SetStyle(mine and nil or "primary")
                 row.go:SetScript("OnClick", function()
                     if mine then AT.CancelRide() else AT.StartRide(s.id) end
@@ -742,7 +742,7 @@ function travel.paintSide()
         for _, cont in ipairs(contOrder) do
             local c = conts[cont]
             table.sort(c.order)
-            if #contOrder > 1 then add("cc:" .. cont, cont, 14, c.n, "cc:" .. cont, #c.order) end
+            if #contOrder > 1 then add("cc:" .. cont, L[cont], 14, c.n, "cc:" .. cont, #c.order) end
             if #contOrder == 1 or open["cc:" .. cont] then
                 for _, z in ipairs(c.order) do add("cz:" .. z, z, #contOrder > 1 and 28 or 14, c.zones[z]) end
             end
@@ -855,8 +855,8 @@ local function buildTravel()
         local fs = S.Text(cols, "GameFontNormalSmall", text, S.HEAD)
         fs:SetPoint("LEFT", x, 0)
     end
-    head("DESTINATION", 8); head("LEVEL", X.level); head("SIDE", X.terr - 6); head("ZONE", X.zone)
-    head("TAXI", X.taxi); head("PRICE", X.price); head("", X.go)
+    head(L["DESTINATION"], 8); head(L["LEVEL"], X.level); head(L["SIDE"], X.terr - 6); head(L["ZONE"], X.zone)
+    head(L["TAXI"], X.taxi); head(L["PRICE"], X.price); head("", X.go)
 
     -- rows
     local listFrame = CreateFrame("Frame", nil, main)
@@ -964,15 +964,15 @@ local function buildTravel()
             S.TipTitle(s.name)
             if s.note then GameTooltip:AddLine(s.note, 1, 1, 1, true) end
             if s.kind == "custom" then
-                GameTooltip:AddLine("Custom stop of " .. (s.host or "?") .. ": a warlock hosting away from the usual stops.", 0.7, 0.45, 1, true)
+                GameTooltip:AddLine(AT.LF("Custom stop of %s: a warlock hosting away from the usual stops.", s.host or "?"), 0.7, 0.45, 1, true)
             end
             if not s.soon then
                 if s.kind == "custom" then
-                    GameTooltip:AddLine("Where: " .. coordText(s), 0.8, 0.8, 0.8)
+                    GameTooltip:AddLine(AT.LF("Where: %s", coordText(s)), 0.8, 0.8, 0.8)
                     local yd = AT.DistanceTo and AT.DistanceTo(s)
-                    if yd then GameTooltip:AddLine(string.format("You are %d yards away.", math.floor(yd)), 0.8, 0.8, 0.8) end
+                    if yd then GameTooltip:AddLine(AT.LF("You are %d yards away.", math.floor(yd)), 0.8, 0.8, 0.8) end
                 else
-                    GameTooltip:AddLine("Entrance in " .. (s.zone or "?") .. ".", 0.8, 0.8, 0.8)
+                    GameTooltip:AddLine(AT.LF("Entrance in %s.", s.zone or "?"), 0.8, 0.8, 0.8)
                 end
                 local st = AT.StopStatus(s.id)
                 local shown = 0
@@ -981,12 +981,12 @@ local function buildTravel()
                     if h.role == "H" then -- counted below, not listed: there can be many
                     else
                     shown = shown + 1
-                    local what = (h.role == "M" and (h.state == "X" and "mage - no runes, cannot portal now" or "mage - portals to capitals, stand next to him"))
+                    local what = (h.role == "M" and (h.state == "X" and L["mage - no runes, cannot portal now"] or L["mage - portals to capitals, stand next to him"]))
                         or AT.StateLabel(h)
                     GameTooltip:AddDoubleLine(h.name, what .. (h.price and (" - " .. AT.Money(h.price)) or ""), 1, 1, 1, 0.7, 0.7, 0.7)
                     end
                 end
-                if st.helpers > 0 then GameTooltip:AddLine(st.helpers .. (st.helpers > 1 and " helpers" or " helper") .. " here", 0.35, 0.85, 0.75) end
+                if st.helpers > 0 then GameTooltip:AddLine(AT.LF(st.helpers > 1 and "%s helpers here" or "%s helper here", st.helpers), 0.35, 0.85, 0.75) end
                 GameTooltip:AddLine(L["Click the row: show it on the map."], 0.6, 0.6, 0.6)
             end
             GameTooltip:Show()
@@ -1162,29 +1162,29 @@ local function pinFor(i)
         local s, st = self.stop, AT.StopStatus(self.stop.id)
         S.TipOwner(self, "ANCHOR_RIGHT")
         local sub = s.zone or ""
-        if s.min then sub = sub .. (sub ~= "" and "  -  " or "") .. "Level " .. s.min .. (s.max and s.max ~= s.min and ("-" .. s.max) or "") end
+        if s.min then sub = sub .. (sub ~= "" and "  -  " or "") .. AT.LF("Level %s", s.min .. (s.max and s.max ~= s.min and ("-" .. s.max) or "")) end
         S.TipTitle(s.name, sub)
-        if s.kind == "custom" then S.TipText("Custom stop of " .. AT.Short(s.host or "?"), s.role == "M" and S.ROLE.mage or S.ROLE.warlock) end
-        S.TipHead("Taxi")
+        if s.kind == "custom" then S.TipText(AT.LF("Custom stop of %s", AT.Short(s.host or "?")), s.role == "M" and S.ROLE.mage or S.ROLE.warlock) end
+        S.TipHead(L["Taxi"])
         local text, key = statusText(st)
-        S.TipRow("Status", text, S.TEXT, key == "ready" and { 0.35, 0.9, 0.3 } or key == "partial" and S.GOLD or key == "mage" and S.ROLE.mage or S.GRAY)
-        if st.helpers > 0 then S.TipRow("Helpers here", tostring(st.helpers), S.ROLE.helper) end
-        if st.demand > 0 then S.TipRow("Passengers waiting", tostring(st.demand), { 1, 0.55, 0.15 }) end
+        S.TipRow(L["Status"], text, S.TEXT, key == "ready" and { 0.35, 0.9, 0.3 } or key == "partial" and S.GOLD or key == "mage" and S.ROLE.mage or S.GRAY)
+        if st.helpers > 0 then S.TipRow(L["Helpers here"], tostring(st.helpers), S.ROLE.helper) end
+        if st.demand > 0 then S.TipRow(L["Passengers waiting"], tostring(st.demand), { 1, 0.55, 0.15 }) end
         local heat, _, ratio = 0, 0, 0
         if AT.DemandHeat then heat, _, ratio = AT.DemandHeat(s.id) end
         if heat >= 2 then
             local hc = AT.HEAT_COLORS[heat]
-            S.TipRow("Demand", (heat == 3 and "Very high" or "High") .. " - " .. math.floor(ratio + 0.5) .. "x the usual", hc, hc)
-            if heat == 3 then S.TipText("Taxis are needed here most.", hc) end
+            S.TipRow(L["Demand"], (heat == 3 and L["Very high"] or L["High"]) .. " - " .. AT.LF("%sx the usual", math.floor(ratio + 0.5)), hc, hc)
+            if heat == 3 then S.TipText(L["Taxis are needed here most."], hc) end
         end
         local day = AT.DemandDay and AT.DemandDay(s.id) or 0
         -- only when it says more than the passengers waiting right now (the same person is not counted twice)
-        if day > st.demand then S.TipRow("Looked for a ride recently", tostring(day), { 1, 0.65, 0.3 }) end
+        if day > st.demand then S.TipRow(L["Looked for a ride recently"], tostring(day), { 1, 0.65, 0.3 }) end
         GameTooltip:AddLine(" ")
-        S.TipHint("Click: details")
-        S.TipHint("Double-click: go there")
+        S.TipHint(L["Click: details"])
+        S.TipHint(L["Double-click: go there"])
         local who = whisperTarget(st)
-        if who then S.TipHint("Right-click: whisper " .. AT.Short(who)) end
+        if who then S.TipHint(AT.LF("Right-click: whisper %s", AT.Short(who))) end
         GameTooltip:Show()
     end)
     pin:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1233,7 +1233,7 @@ local function renderNet()
         -- the button shows the state, not a number: the counts are in the list it opens
         if C_.live.lastNet ~= (net and true or false) then
             C_.live.lastNet = net and true or false
-            C_.live:SetText(net and "Network status" or "Connecting...")
+            C_.live:SetText(net and L["Network status"] or L["Connecting..."])
         end
         C_.live.icon:SetStatus(net and "live" or "demand")
         C_.live.pulse:SetVertexColor(net and 0.35 or 1, net and 0.9 or 0.5, net and 0.3 or 0.15)
@@ -1256,18 +1256,18 @@ local function renderNet()
                 S.TipOwner(self, "ANCHOR_RIGHT")
                 S.TipTitle(title, what)
                 if #list == 0 then
-                    S.TipText("None heard from in the last 15 minutes.", S.GRAY)
+                    S.TipText(L["None heard from in the last 15 minutes."], S.GRAY)
                 else
-                    S.TipHead("Heard from lately")
+                    S.TipHead(L["Heard from lately"])
                     for k, h in ipairs(list) do
-                        if k > 10 then S.TipText("and " .. (#list - 10) .. " more", S.GRAY); break end
+                        if k > 10 then S.TipText(AT.LF("and %s more", #list - 10), S.GRAY); break end
                         local st = h.stop and AT.GetStop(h.stop)
-                        S.TipRow(AT.Short(h.name), (st and st.name or "somewhere") .. (h.price and ("  " .. AT.Money(h.price, "0")) or ""), S.TEXT, color)
+                        S.TipRow(AT.Short(h.name), (st and st.name or L["somewhere"]) .. (h.price and ("  " .. AT.Money(h.price, "0")) or ""), S.TEXT, color)
                     end
                 end
-                if role == "H" and AT.OnlineSampled and AT.OnlineSampled() then S.TipText("In a big network helpers tell only their guild and the warlocks near them, so you see fewer than there are.", S.GRAY) end
+                if role == "H" and AT.OnlineSampled and AT.OnlineSampled() then S.TipText(L["In a big network helpers tell only their guild and the warlocks near them, so you see fewer than there are."], S.GRAY) end
                 GameTooltip:AddLine(" ")
-                if #list > 0 and role ~= "H" then S.TipHint("Click: show the first one on the map") end
+                if #list > 0 and role ~= "H" then S.TipHint(L["Click: show the first one on the map"]) end
                 GameTooltip:Show()
             end
         end
@@ -1278,22 +1278,22 @@ local function renderNet()
                 end
             end
         end
-        C_.W.tip, C_.W.go = roleTip("W", "Warlocks", S.ROLE.warlock, "Summon you to where they stand"), goFirst("W")
-        C_.M.tip, C_.M.go = roleTip("M", "Mages", S.ROLE.mage, "Send players next to them to the capitals"), goFirst("M")
-        C_.H.tip, C_.H.go = roleTip("H", "Helpers", S.ROLE.helper, "Click a warlock's portal for a share of the fare"), nil
+        C_.W.tip, C_.W.go = roleTip("W", L["Warlocks"], S.ROLE.warlock, L["Summon you to where they stand"]), goFirst("W")
+        C_.M.tip, C_.M.go = roleTip("M", L["Mages"], S.ROLE.mage, L["Send players next to them to the capitals"]), goFirst("M")
+        C_.H.tip, C_.H.go = roleTip("H", L["Helpers"], S.ROLE.helper, L["Click a warlock's portal for a share of the fare"]), nil
         C_.T.tip = function(self)
             S.TipOwner(self, "ANCHOR_RIGHT")
-            S.TipTitle("Travellers online", "Players with the addon online now who are not hosting")
-            S.TipText("They look for summons and portals - every one of them is a possible passenger for a warlock or a mage.")
+            S.TipTitle(L["Travellers online"], L["Players with the addon online now who are not hosting"])
+            S.TipText(L["They look for summons and portals - every one of them is a possible passenger for a warlock or a mage."])
             GameTooltip:Show()
         end
         C_.live.tip = function(self)
             S.TipOwner(self, "ANCHOR_BOTTOM")
-            S.TipTitle(net and "The network is live" or "Connecting to the network",
-                net and "All players with Azeroth Taxi right now (estimate)" or "It takes about 20 s after logging in")
+            S.TipTitle(net and L["The network is live"] or L["Connecting to the network"],
+                net and L["All players with Azeroth Taxi right now (estimate)"] or L["It takes about 20 s after logging in"])
             if net then
-                S.TipRow("Warlocks", tostring(nW), S.ROLE.warlock); S.TipRow("Mages", tostring(nM), S.ROLE.mage)
-                S.TipRow("Helpers", tostring(nH), S.ROLE.helper); S.TipRow("Travellers", tostring(nT), S.ROLE.passenger)
+                S.TipRow(L["Warlocks"], tostring(nW), S.ROLE.warlock); S.TipRow(L["Mages"], tostring(nM), S.ROLE.mage)
+                S.TipRow(L["Helpers"], tostring(nH), S.ROLE.helper); S.TipRow(L["Travellers"], tostring(nT), S.ROLE.passenger)
             end
             GameTooltip:Show()
         end
@@ -1302,15 +1302,15 @@ local function renderNet()
         table.sort(tops, function(a, b) return a.n > b.n end)
         C_.want.tip = function(self)
             S.TipOwner(self, "ANCHOR_RIGHT")
-            S.TipTitle("Ride requests (1 h)", "Searches that found no taxi, in the last hour")
-            if #tops == 0 then S.TipText("Nobody lately.", S.GRAY) end
+            S.TipTitle(L["Ride requests (1 h)"], L["Searches that found no taxi, in the last hour"])
+            if #tops == 0 then S.TipText(L["Nobody lately."], S.GRAY) end
             for k, e in ipairs(tops) do
                 if k > 8 then break end
                 S.TipRow(e.st.name, tostring(e.n), { 1, 0.65, 0.3 })
             end
             GameTooltip:AddLine(" ")
-            if #tops > 0 then S.TipHint("Click: show the most wanted stop on the map") end
-            if AT.IsWarlock() or AT.IsMage() then S.TipHint("Host there and they find you.") end
+            if #tops > 0 then S.TipHint(L["Click: show the most wanted stop on the map"]) end
+            if AT.IsWarlock() or AT.IsMage() then S.TipHint(L["Host there and they find you."]) end
             GameTooltip:Show()
         end
         C_.want.go = function() if tops[1] then AT.ShowStopOnMap(tops[1].st.id) end end
@@ -1320,22 +1320,21 @@ local function renderNet()
         C_.done.tip = function(self)
             S.TipOwner(self, "ANCHOR_RIGHT")
             local sfac, srealm, sregion = AT.Scope()
-            S.TipTitle("Rides done (24 h)", "Summons and portals that ended paid - "
-                .. (sfac or "?") .. ", " .. (srealm or "this realm") .. (sregion and (" (" .. sregion .. ")") or ""))
-            if #done == 0 then S.TipText("None heard of yet today.", S.GRAY) end
+            S.TipTitle(L["Rides done (24 h)"], AT.LF("Summons and portals that ended paid - %s, %s%s",
+                sfac or "?", srealm or L["this realm"], sregion and (" (" .. sregion .. ")") or ""))
+            if #done == 0 then S.TipText(L["None heard of yet today."], S.GRAY) end
             local me = AT.FullName("player")
             for k, e in ipairs(done) do
-                if k > 10 then S.TipText("and " .. (#done - 10) .. " more", S.GRAY); break end
+                if k > 10 then S.TipText(AT.LF("and %s more", #done - 10), S.GRAY); break end
                 local st = AT.GetStop(e.stop)
                 local ago = time() - (e.t or time())
-                local when = ago < 3600 and (math.max(1, math.floor(ago / 60)) .. " min ago") or (math.floor(ago / 3600) .. " h ago")
-                S.TipRow((e.kind == "portal" and "Portal to " or "Summon to ") .. (st and st.name or "a custom stop"),
-                    AT.Short(e.driver) .. (AT.Same(e.driver, me) and " (you)" or "") .. "  " .. when, S.TEXT,
+                local when = ago < 3600 and AT.LF("%s min ago", math.max(1, math.floor(ago / 60))) or AT.LF("%s h ago", math.floor(ago / 3600))
+                S.TipRow(AT.LF(e.kind == "portal" and "Portal to %s" or "Summon to %s", st and st.name or L["a custom stop"]),
+                    AT.Short(e.driver) .. (AT.Same(e.driver, me) and (" " .. L["(you)"]) or "") .. "  " .. when, S.TEXT,
                     e.kind == "portal" and S.ROLE.mage or S.ROLE.warlock)
             end
             GameTooltip:AddLine(" ")
-            S.TipText("Only rides of your faction on your realm: the other faction and other realms (Normal, PvP, Roleplay) are left out."
-                .. " Passengers are never named. Only players on 0.6.5 or newer tell the network.", S.GRAY)
+            S.TipText(L["Only rides of your faction on your realm: the other faction and other realms (Normal, PvP, Roleplay) are left out. Passengers are never named. Only players on 0.6.5 or newer tell the network."], S.GRAY)
             GameTooltip:Show()
         end
         C_.done.go = nil
@@ -1355,7 +1354,7 @@ local function renderNet()
             end
         end
         mapUI.age:ClearAllPoints(); mapUI.age:SetPoint("TOPLEFT", mapUI.drop, "TOPLEFT", 10, y - 6)
-        mapUI.age:SetText(AT.askedAt and ("asked " .. math.floor(GetTime() - AT.askedAt) .. "s ago - Refresh asks again") or "Refresh asks who is there")
+        mapUI.age:SetText(AT.askedAt and AT.LF("asked %ss ago - Refresh asks again", math.floor(GetTime() - AT.askedAt)) or L["Refresh asks who is there"])
         mapUI.help:ClearAllPoints(); mapUI.help:SetPoint("TOPRIGHT", mapUI.drop, "TOPRIGHT", -6, -4)
         mapUI.drop:SetHeight(-y + 26)
     end
@@ -1500,7 +1499,7 @@ local function renderMap()
     end)
     mapUI.inView = inView
     local list = mapUI.list
-    list.title:SetText("In view (" .. #inView .. ")")
+    list.title:SetText(AT.LF("In view (%s)", #inView))
     local rows = math.max(1, math.min(#list.rows, math.floor(((list:GetHeight() or 240) - 24) / 31)))
     list.offset = math.max(0, math.min(list.offset or 0, #inView - rows))
     for i, row in ipairs(list.rows) do
@@ -1548,21 +1547,21 @@ local function renderMap()
         -- the panel grows by that line so no text runs under the buttons
         d:SetHeight(220 + up)
         if custom then
-            d.info:SetText(S.Hex(S.ROLE.warlock) .. "Custom stop|r - " .. coordText(s))
-        else d.info:SetText((s.min and ("Level " .. s.min .. (s.max and s.max ~= s.min and ("-" .. s.max) or "") .. " - ") or "") .. (s.zone or "")) end
+            d.info:SetText(S.Hex(S.ROLE.warlock) .. L["Custom stop"] .. "|r - " .. coordText(s))
+        else d.info:SetText((s.min and (AT.LF("Level %s", s.min .. (s.max and s.max ~= s.min and ("-" .. s.max) or "")) .. " - ") or "") .. (s.zone or "")) end
         local st = AT.StopStatus(s.id)
-        local lines = { "Taxi: " .. (statusText(st)) }
+        local lines = { AT.LF("Taxi: %s", (statusText(st))) }
         if custom then
             -- whose stop it is, how far, how fresh
             local yd = AT.DistanceTo and AT.DistanceTo(s)
-            lines[1] = "Host: " .. WHITE .. (s.host or "?") .. "|r"
+            lines[1] = AT.LF("Host: %s", WHITE .. (s.host or "?") .. "|r")
             local extra = {}
-            if yd then extra[#extra + 1] = string.format("%d yd from you", math.floor(yd)) end
-            if s.seen then extra[#extra + 1] = "seen " .. math.floor(math.max(0, GetTime() - s.seen)) .. "s ago" end
+            if yd then extra[#extra + 1] = AT.LF("%d yd from you", math.floor(yd)) end
+            if s.seen then extra[#extra + 1] = AT.LF("seen %ss ago", math.floor(math.max(0, GetTime() - s.seen))) end
             if #extra > 0 then lines[#lines + 1] = GRAY .. table.concat(extra, " - ") .. "|r" end
         end
-        if st.demand > 0 then lines[#lines + 1] = "|cffff8020" .. st.demand .. " passenger(s) waiting|r" end
-        if st.helpWanted then lines[#lines + 1] = S.Hex(S.ROLE.helper) .. AT.Short(st.helpWanted) .. " looks for helpers here - go and help|r" end
+        if st.demand > 0 then lines[#lines + 1] = "|cffff8020" .. AT.LF("%s passenger(s) waiting", st.demand) .. "|r" end
+        if st.helpWanted then lines[#lines + 1] = S.Hex(S.ROLE.helper) .. AT.LF("%s looks for helpers here - go and help", AT.Short(st.helpWanted)) .. "|r" end
         local farMages = 0
         local listed = 0
         for _, h in ipairs(st.hosts) do
@@ -1571,8 +1570,8 @@ local function renderMap()
             listed = listed + 1
             local near = h.role ~= "M" or h.state == "X" or AT.MageNearMe(h)
             if not near then farMages = farMages + 1 end
-            local what = h.role == "H" and (S.Hex(S.ROLE.helper) .. "helper|r")
-                or h.role == "M" and (S.Hex(S.ROLE.mage) .. "mage|r " .. (h.state == "X" and AT.StateLabel(h, true) or (GRAY .. (near and "near you" or ("in " .. (AT.ZoneName(s) or s.zone or "?"))) .. "|r")))
+            local what = h.role == "H" and (S.Hex(S.ROLE.helper) .. L["helper"] .. "|r")
+                or h.role == "M" and (S.Hex(S.ROLE.mage) .. L["mage"] .. "|r " .. (h.state == "X" and AT.StateLabel(h, true) or (GRAY .. (near and L["near you"] or AT.LF("in %s", AT.ZoneName(s) or s.zone or "?")) .. "|r")))
                 or AT.StateLabel(h, true)
             lines[#lines + 1] = WHITE .. AT.Short(h.name) .. "|r " .. what .. (h.price and (" " .. GRAY .. AT.Money(h.price) .. "|r") or "")
                 .. " " .. AT.RatingText(h.rating, h.ratings)
@@ -1580,8 +1579,8 @@ local function renderMap()
             end
         end
         if st.helpers > 0 then
-            lines[#lines + 1] = S.Hex(S.ROLE.helper) .. st.helpers .. (st.helpers > 1 and " helpers" or " helper") .. " here|r"
-                .. GRAY .. (st.ready + st.partial > 0 and " - for the warlock's ritual" or " - waiting for a warlock") .. "|r"
+            lines[#lines + 1] = S.Hex(S.ROLE.helper) .. AT.LF(st.helpers > 1 and "%s helpers here" or "%s helper here", st.helpers) .. "|r"
+                .. GRAY .. " - " .. (st.ready + st.partial > 0 and L["for the warlock's ritual"] or L["waiting for a warlock"]) .. "|r"
         end
         -- what can take ME there: warlocks at this stop, or (to a capital) a mage in my own zone.
         -- A mage standing at this stop opens portals FROM here - no use for getting here.
@@ -1594,18 +1593,18 @@ local function renderMap()
         -- a mage here: say plainly what he does - he sends players who stand next to him to the capitals
         local nearMageHere = st.mages > 0 and farMages < st.mages
         if nearMageHere then
-            lines[#lines + 1] = S.Hex(S.ROLE.mage) .. "Walk to him and pick a capital below - he portals you there.|r"
+            lines[#lines + 1] = S.Hex(S.ROLE.mage) .. L["Walk to him and pick a capital below - he portals you there."] .. "|r"
         elseif st.mages > 0 then
-            lines[#lines + 1] = GRAY .. "A mage sends players standing next to him to the capitals. He cannot bring you here"
-                .. (st.ready + st.partial == 0 and " - for that you need a warlock." or ".") .. "|r"
+            lines[#lines + 1] = GRAY .. L["A mage sends players standing next to him to the capitals. He cannot bring you here"]
+                .. (st.ready + st.partial == 0 and (" - " .. L["for that you need a warlock."]) or ".") .. "|r"
         elseif not taxiKnown and not st.mine then
             lines[#lines + 1] = GRAY .. L["No taxi known here. The button asks every warlock in the zone."] .. "|r"
         end
         local fl = not custom and AT.FlightEstimate and AT.FlightEstimate(s)
-        if fl then lines[#lines + 1] = GRAY .. "By flight path: about " .. AT.MinutesText(fl):gsub("~", "") .. " - by taxi: a minute or two.|r" end
+        if fl then lines[#lines + 1] = GRAY .. AT.LF("By flight path: about %s - by taxi: a minute or two.", (AT.MinutesText(fl):gsub("~", ""))) .. "|r" end
         d.hosts:SetText(table.concat(lines, "\n"))
         d.go:SetText(taxiKnown and (s.kind == "city" and L["Take me"] or L["Summon me"])
-            or ((st.mages > 0 and s.kind ~= "city") and "Find a warlock" or L["Search for a taxi"]))
+            or ((st.mages > 0 and s.kind ~= "city") and L["Find a warlock"] or L["Search for a taxi"]))
         d.go:SetScript("OnClick", function() AT.StartRide(s.id) end)
         -- a mage near me at this stop: buttons for his portals (to my side's capitals), instead of "come here"
         local caps = {}
@@ -1657,7 +1656,7 @@ local function buildMap()
     mapUI.contBtns = {}
     local x = 0
     for _, c in ipairs(CONTINENTS) do
-        local b = S.Button(top, c.name, 140, 24, "tab")
+        local b = S.Button(top, L[c.name], 140, 24, "tab")
         b:SetPoint("LEFT", x, 0)
         b.cont = c.id
         b:SetScript("OnClick", function() mapUI.cont = c.id; mapUI.zoom = 1; drawTiles(c.id); AT.Refresh() end)
@@ -1708,7 +1707,7 @@ local function buildMap()
         return c
     end
     -- the network status: a green button in the header, next to Refresh, on every tab
-    local live = S.Button(win.hrefresh:GetParent(), "Network status", 136, 22)
+    local live = S.Button(win.hrefresh:GetParent(), L["Network status"], 136, 22)
     live:SetPoint("RIGHT", win.hrefresh, "LEFT", -6, 0)
     live:SetFrameLevel(win:GetFrameLevel() + 40)
     live:SetStyle("active")
@@ -1720,12 +1719,12 @@ local function buildMap()
     live.pulse:SetTexture(S.DOT)
     live.pulseAnim = S.Pulse(live.pulse, 0.05, 0.7)
     mapUI.chips.live = live
-    chip("W", "Interface\\AddOns\\AzerothTaxi\\Media\\host_warlock", S.ROLE.warlock, "warlocks")
-    chip("M", "Interface\\AddOns\\AzerothTaxi\\Media\\host_mage", S.ROLE.mage, "mages")
-    chip("H", "Interface\\AddOns\\AzerothTaxi\\Media\\tab_help", S.ROLE.helper, "helpers")
-    chip("T", "Interface\\Icons\\INV_Misc_Map02", S.ROLE.passenger, "travellers online")
-    chip("want", "Interface\\Icons\\INV_Misc_PocketWatch_01", { 1, 0.55, 0.15 }, "ride requests (1 h)")
-    chip("done", "Interface\\Icons\\INV_Misc_Coin_01", { 0.4, 1, 0.27 }, "rides done (24 h)")
+    chip("W", "Interface\\AddOns\\AzerothTaxi\\Media\\host_warlock", S.ROLE.warlock, L["warlocks"])
+    chip("M", "Interface\\AddOns\\AzerothTaxi\\Media\\host_mage", S.ROLE.mage, L["mages"])
+    chip("H", "Interface\\AddOns\\AzerothTaxi\\Media\\tab_help", S.ROLE.helper, L["helpers"])
+    chip("T", "Interface\\Icons\\INV_Misc_Map02", S.ROLE.passenger, L["travellers online"])
+    chip("want", "Interface\\Icons\\INV_Misc_PocketWatch_01", { 1, 0.55, 0.15 }, L["ride requests (1 h)"])
+    chip("done", "Interface\\Icons\\INV_Misc_Coin_01", { 0.4, 1, 0.27 }, L["rides done (24 h)"])
     mapUI.chipOrder = { "W", "M", "H", "T", "want", "done" }
     mapUI.chipX = x + 8
     -- one small tile on the bar; hovering it opens the full status of every role below it
@@ -1745,9 +1744,8 @@ local function buildMap()
     mapUI.scopeHit:SetScript("OnEnter", function(self)
         local fac, realm, region = AT.Scope()
         S.TipOwner(self, "ANCHOR_RIGHT")
-        S.TipTitle("Your side of the network", (fac or "?") .. " - " .. (realm or "?") .. (region and (" (" .. region .. ")") or ""))
-        GameTooltip:AddLine("Every number here counts only players you can ride with: the same faction, on the same realm"
-            .. " (" .. (realm or "?") .. ")" .. (region and (", " .. region) or "") .. ".", 1, 1, 1, true)
+        S.TipTitle(L["Your side of the network"], (fac or "?") .. " - " .. (realm or "?") .. (region and (" (" .. region .. ")") or ""))
+        GameTooltip:AddLine(AT.LF("Every number here counts only players you can ride with: the same faction, on the same realm (%s)%s.", realm or "?", region and (", " .. region) or ""), 1, 1, 1, true)
         GameTooltip:AddLine(L["Players of the other faction or of another realm (Normal, PvP, Roleplay) share the hidden channel but cannot summon or port you, so they are left out."], 0.75, 0.75, 0.75, true)
         GameTooltip:Show()
     end)
@@ -1778,23 +1776,23 @@ local function buildMap()
     mapUI.help = q
     q:SetScript("OnEnter", function(self)
         S.TipOwner(self, "ANCHOR_RIGHT")
-        S.TipTitle("How the network works")
-        S.TipHead("Finding taxis")
-        S.TipRow("Everyone with Azeroth Taxi is in a hidden addon channel, joined about 20 s after logging in.", nil, nil, S.GOLD)
-        S.TipRow("Refresh asks who is there; opening the map does it too (every 2 min). Answers arrive within seconds.", nil, nil, S.GOLD)
-        S.TipRow("Taxis also announce themselves when they switch on, move or change price.", nil, nil, S.GOLD)
-        S.TipHead("What the numbers mean")
-        S.TipRow("Warlocks, mages, helpers: players who sent their status in the last 5 minutes.", nil, nil, S.ROLE.warlock)
-        S.TipRow("Travellers online: players with the addon, not hosting, who answered a check in the last 10 minutes.", nil, nil, S.ROLE.passenger)
-        S.TipRow("Ride requests (1 h): searches that found no taxi in the last hour. One player searching two places counts twice.", nil, nil, { 1, 0.55, 0.15 })
-        S.TipRow("With over 60 players online only a part answers, to keep the channel quiet. Numbers are then estimated and marked ~.", nil, nil, S.GRAY)
-        S.TipHead("Limits of the game")
-        S.TipRow("Only your own faction and realm (shown under the title): the hidden channel reaches other realms, rides do not, so they are left out.", nil, nil, S.GRAY)
-        S.TipRow("Addons may send about one message a second, so answers trickle in.", nil, nil, S.GRAY)
-        S.TipRow("/who shows at most 50 players and works once every 2 seconds.", nil, nil, S.GRAY)
-        S.TipRow("Drivers who are AFK, flying or in a dungeon are hidden until they are back.", nil, nil, S.GRAY)
+        S.TipTitle(L["How the network works"])
+        S.TipHead(L["Finding taxis"])
+        S.TipRow(L["Everyone with Azeroth Taxi is in a hidden addon channel, joined about 20 s after logging in."], nil, nil, S.GOLD)
+        S.TipRow(L["Refresh asks who is there; opening the map does it too (every 2 min). Answers arrive within seconds."], nil, nil, S.GOLD)
+        S.TipRow(L["Taxis also announce themselves when they switch on, move or change price."], nil, nil, S.GOLD)
+        S.TipHead(L["What the numbers mean"])
+        S.TipRow(L["Warlocks, mages, helpers: players who sent their status in the last 5 minutes."], nil, nil, S.ROLE.warlock)
+        S.TipRow(L["Travellers online: players with the addon, not hosting, who answered a check in the last 10 minutes."], nil, nil, S.ROLE.passenger)
+        S.TipRow(L["Ride requests (1 h): searches that found no taxi in the last hour. One player searching two places counts twice."], nil, nil, { 1, 0.55, 0.15 })
+        S.TipRow(L["With over 60 players online only a part answers, to keep the channel quiet. Numbers are then estimated and marked ~."], nil, nil, S.GRAY)
+        S.TipHead(L["Limits of the game"])
+        S.TipRow(L["Only your own faction and realm (shown under the title): the hidden channel reaches other realms, rides do not, so they are left out."], nil, nil, S.GRAY)
+        S.TipRow(L["Addons may send about one message a second, so answers trickle in."], nil, nil, S.GRAY)
+        S.TipRow(L["/who shows at most 50 players and works once every 2 seconds."], nil, nil, S.GRAY)
+        S.TipRow(L["Drivers who are AFK, flying or in a dungeon are hidden until they are back."], nil, nil, S.GRAY)
         GameTooltip:AddLine(" ")
-        S.TipHint("Hover a number: who it is. Click it: find them on the map.")
+        S.TipHint(L["Hover a number: who it is. Click it: find them on the map."])
         GameTooltip:Show()
     end)
     q:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1874,7 +1872,7 @@ local function buildMap()
         end)
         b:SetScript("OnEnter", function(self)
             S.TipOwner(self, dir == "right" and "ANCHOR_LEFT" or "ANCHOR_RIGHT")
-            GameTooltip:AddLine(name, 1, 0.82, 0)
+            GameTooltip:AddLine(L[name], 1, 0.82, 0)
             GameTooltip:AddLine(L["Show the other continent."], 1, 1, 1)
             GameTooltip:Show()
         end)
@@ -1928,7 +1926,7 @@ local function buildMap()
             dot:SetPoint("TOPLEFT", 12, ly)
             dot:SetStatus(e[1])
         end
-        local fs = S.Text(lg, "GameFontHighlightSmall", e[2], S.TEXT)
+        local fs = S.Text(lg, "GameFontHighlightSmall", L[e[2]], S.TEXT)
         fs:SetPoint("LEFT", dot, "RIGHT", 7, 0)
         if e[1] == "demand" then fs:ClearAllPoints(); fs:SetPoint("LEFT", lg, "TOPLEFT", 30, ly - 5.5) end
         ly = ly - 17
@@ -1979,11 +1977,11 @@ local function buildMap()
     d.invite.tick = function()
         local w = AT.InviteWait and AT.InviteWait() or 0
         if w > 0 then
-            d.invite:SetText("Next invite in " .. math.ceil(w) .. " s")
+            d.invite:SetText(AT.LF("Next invite in %s s", math.ceil(w)))
             d.invite:SetEnabled(false)
         else
             if (d.invite.n or 0) == 0 then d.invite:Hide(); return end
-            d.invite:SetText("Invite to the addon (" .. d.invite.n .. ")")
+            d.invite:SetText(AT.LF("Invite to the addon (%s)", d.invite.n))
             d.invite:SetEnabled(true)
         end
     end
@@ -2206,15 +2204,15 @@ local function buildTaxi()
     taxi.findHelpers.tipTitle = nil   -- its own, richer tooltip below
     taxi.findHelpers:HookScript("OnEnter", function(self)
         S.TipOwner(self, "ANCHOR_RIGHT")
-        S.TipTitle(L["Find helpers"], "A summon needs you and two helpers")
-        S.TipHead("What happens when you click")
-        S.TipRow("Every player with Azeroth Taxi in this zone gets your request.", nil, nil, S.ROLE.helper)
-        S.TipRow("Helpers say yes or no. Those who say yes join your group and walk to you.", nil, nil, S.ROLE.helper)
-        S.TipRow("A turquoise ring marks your stop on everyone's map for 5 minutes.", nil, nil, S.ROLE.helper)
-        S.TipRow("A /who search in your zone finds players you did not know yet.", nil, nil, S.ROLE.helper)
-        S.TipHead("Then")
-        S.TipRow("When two helpers stand next to you, the line \"Two helpers near you\" turns green.", nil, nil, S.ROLE.fel)
-        S.TipText("You can ask again after 30 seconds.", S.GRAY)
+        S.TipTitle(L["Find helpers"], L["A summon needs you and two helpers"])
+        S.TipHead(L["What happens when you click"])
+        S.TipRow(L["Every player with Azeroth Taxi in this zone gets your request."], nil, nil, S.ROLE.helper)
+        S.TipRow(L["Helpers say yes or no. Those who say yes join your group and walk to you."], nil, nil, S.ROLE.helper)
+        S.TipRow(L["A turquoise ring marks your stop on everyone's map for 5 minutes."], nil, nil, S.ROLE.helper)
+        S.TipRow(L["A /who search in your zone finds players you did not know yet."], nil, nil, S.ROLE.helper)
+        S.TipHead(L["Then"])
+        S.TipRow(L["When two helpers stand next to you, the line \"Two helpers near you\" turns green."], nil, nil, S.ROLE.fel)
+        S.TipText(L["You can ask again after 30 seconds."], S.GRAY)
         GameTooltip:Show()
     end)
     taxi.findHelpers:SetScript("OnClick", function() AT.CallHelpers(true) end)
@@ -2317,7 +2315,7 @@ local function renderTaxi()
         taxi.pill.isOn = on and true or false
         taxi.pill:SetStyle(on and "active" or "primary")
         taxi.pill:SetText(on and L["HOSTING"] or L["NOT HOSTING"])
-        taxi.pill:Tip(on and L["HOSTING"] or L["NOT HOSTING"], on and "You are on everyone's map. Click to stop." or "Nobody sees your taxi. Click to start (the checklist must be green).")
+        taxi.pill:Tip(on and L["HOSTING"] or L["NOT HOSTING"], on and L["You are on everyone's map. Click to stop."] or L["Nobody sees your taxi. Click to start (the checklist must be green)."])
     end
     taxi.pillDot:SetStatus(on and "live" or "none")
 
@@ -2361,7 +2359,7 @@ local function renderTaxi()
         taxi.price:SetText(AT.Money(AT.MyPortalPrice(), "0"))
         local keep = AT.MyPortalPrice() - (nr and 0 or C.RUNE_COST)
         taxi.keep:SetText(L["You keep"] .. " " .. (keep < 0 and ("-" .. AT.Money(-keep, "0")) or AT.Money(keep, "0"))
-            .. GRAY .. "  (after the rune)|r")
+            .. GRAY .. "  " .. L["(after the rune)"] .. "|r")
         taxi.noReagent:Show()
         taxi.noReagent:SetChecked(db.noReagent and true or false)
         taxi.findHelpers:Hide()
@@ -2387,7 +2385,7 @@ local function renderTaxi()
     taxi.free:SetEnabled(cur > 0)
 
     taxi.onCall:SetShown(mage and not on)
-    taxi.onCall:SetText(AT.OnCallMine and AT.OnCallMine() and "On call: off" or "Go on call")
+    taxi.onCall:SetText(AT.OnCallMine and AT.OnCallMine() and L["On call: off"] or L["Go on call"])
     -- start only when every line is green
     taxi.go:SetText(on and (mage and L["Stop portals"] or L["Stop hosting"]) or (mage and L["Start portals"] or L["Start hosting"]))
     taxi.go:SetEnabled(on or ready)
@@ -2479,7 +2477,7 @@ local function buildHelp()
         local n = S.Text(f, "GameFontNormalLarge", tostring(i), S.ROLE.helper)
         n:SetPoint("LEFT", 10, 0)
         n:SetWidth(14)
-        f.fs = S.Text(f, "GameFontHighlight", s, S.TEXT)
+        f.fs = S.Text(f, "GameFontHighlight", L[s], S.TEXT)
         f.fs:SetPoint("LEFT", 30, 0)
         f.fs:SetJustifyH("LEFT")
         f.fs:SetWordWrap(false)
@@ -2564,14 +2562,14 @@ local function buildHelp()
             if not self.entry then return end
             S.TipOwner(self, "ANCHOR_RIGHT")
             S.TipTitle(AT.Short(self.entry.name), self.entry.stop and (self.entry.stop.name .. " - " .. (self.entry.stop.zone or "")) or nil, S.ROLE.warlock)
-            S.TipHint("Click: show him on the map")
+            S.TipHint(L["Click: show him on the map"])
             GameTooltip:Show()
         end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
         helpUI.rows[i] = row
     end
 
-    local mapCard = card(p, "Where warlocks need helpers", 598, -210, 10, 10, S.ROLE.helper)
+    local mapCard = card(p, L["Where warlocks need helpers"], 598, -210, 10, 10, S.ROLE.helper)
     helpUI.mapCard = mapCard
     mapCard:SetPoint("BOTTOMRIGHT")
     local holder = CreateFrame("Frame", nil, mapCard)
@@ -2633,7 +2631,7 @@ local function buildHelp()
     end)
     meBtn:SetScript("OnEnter", function(self)
         S.TipOwner(self, "ANCHOR_TOP")
-        S.TipTitle("Zoom to where you are")
+        S.TipTitle(L["Zoom to where you are"])
         GameTooltip:Show()
     end)
     meBtn:SetScript("OnLeave", GameTooltip_Hide)
@@ -2735,7 +2733,7 @@ local function renderMini(points)
     if m.cont ~= cont or m.W ~= W or m.H ~= H then
         if m.cont ~= cont and not m.pendingFocus then m.zoom, m.ox, m.oy = 1, 0, 0; m.selX = nil end
         m.cont, m.W, m.H = cont, W, H
-        m.cBtn:SetText(cont == 1414 and "Eastern Kingdoms" or "Kalimdor")
+        m.cBtn:SetText(cont == 1414 and L["Eastern Kingdoms"] or L["Kalimdor"])
         for _, t in ipairs(m.tiles) do t:Hide() end
         m.ntiles = 0
         local ok, layers = pcall(C_Map.GetMapArtLayers, cont)
@@ -2777,7 +2775,7 @@ local function renderMini(points)
                     S.TipOwner(self, "ANCHOR_RIGHT")
                     GameTooltip:SetText(self.pt.name or "?", 0.7, 0.45, 1)
                     GameTooltip:AddLine((self.pt.stop and self.pt.stop.name or "?") .. " - " .. (self.pt.stop and (self.pt.stop.zone or "") or ""), 1, 0.82, 0)
-                    GameTooltip:AddLine(self.pt.me and "This is you: helpers see you here." or "Looks for helpers. Click Help in the list.", 0.35, 0.85, 0.75)
+                    GameTooltip:AddLine(self.pt.me and L["This is you: helpers see you here."] or L["Looks for helpers. Click Help in the list."], 0.35, 0.85, 0.75)
                     GameTooltip:Show()
                 end)
                 d:SetScript("OnLeave", GameTooltip_Hide)
@@ -2818,8 +2816,8 @@ local function renderMini(points)
         m.me:Hide()
     end
     m.meBtn:SetEnabled(m.meX ~= nil)
-    m.none:SetText(n == 0 and "No warlock here looks for helpers right now."
-        or "Scroll: zoom   Drag: move   Right-click: reset")
+    m.none:SetText(n == 0 and L["No warlock here looks for helpers right now."]
+        or L["Scroll: zoom   Drag: move   Right-click: reset"])
     -- a warlock clicked in the list: centre on him, zoomed in, with a gold ring
     if m.pendingFocus and m.lw then
         local fx, fy = posOn(m.pendingFocus, m.cont)
@@ -2848,8 +2846,8 @@ local function renderHelp()
         helpUI.stateTitle:SetText(S.Hex(S.ROLE.helper) .. L["You are a helper"] .. "|r")
         local hidden = AT.HelperHidden and AT.HelperHidden()
         helpUI.stateText:SetText(hidden and ("|cffff9040" .. hidden .. "|r")
-            or (db.helperChosen and "Warlocks in your zone can call you: you join them by yourself, walk to them and click the portal."
-                or "On by default. A warlock near you who needs a hand: a sound and HELP WANTED. Click Help, walk to him, click his portal when the bar glows."))
+            or (db.helperChosen and L["Warlocks in your zone can call you: you join them by yourself, walk to them and click the portal."]
+                or L["On by default. A warlock near you who needs a hand: a sound and HELP WANTED. Click Help, walk to him, click his portal when the bar glows."]))
         -- like Network status and Hosting: green with a light while on; a click stops
         if helpUI.toggle.isOn ~= true then
             helpUI.toggle.isOn = true
@@ -2897,14 +2895,14 @@ local function renderHelp()
     end
     helpUI.listTitle:SetText(L["Warlocks who need helpers"] .. " (" .. #list .. ")")
     helpUI.empty:SetShown(#list == 0)
-    helpUI.empty:SetText(db.helperOn and "Nobody right now. You are a helper: when a warlock in your zone needs a hand, he asks you - a sound and the bar glows."
-        or "Nobody right now. Become a helper: warlocks in your zone can then ask you for help.")
+    helpUI.empty:SetText(db.helperOn and L["Nobody right now. You are a helper: when a warlock in your zone needs a hand, he asks you - a sound and the bar glows."]
+        or L["Nobody right now. Become a helper: warlocks in your zone can then ask you for help."])
     for i, row in ipairs(helpUI.rows) do
         local e = list[i]
         row:SetShown(e ~= nil)
         if e then
             row.dot:SetStatus("partial")
-            row.name:SetText(S.Hex(S.ROLE.warlock) .. AT.Short(e.name) .. "|r" .. (e.me and (GRAY .. " (you)|r") or ""))
+            row.name:SetText(S.Hex(S.ROLE.warlock) .. AT.Short(e.name) .. "|r" .. (e.me and (GRAY .. " " .. L["(you)"] .. "|r") or ""))
             row.stop:SetText(e.stop and e.stop.name or "?")
             row.zone:SetText(e.near and (FEL .. L["your zone"] .. "|r") or (e.stop and e.stop.zone or ""))
             row.helpers:SetText(math.min(e.helpers, C.HELPERS) .. "/" .. C.HELPERS .. " " .. L["helpers"])
@@ -2942,12 +2940,16 @@ local function buildRatings()
         c:SetScript("OnEnter", function(self)
             S.TipOwner(self, "ANCHOR_BOTTOM")
             S.TipTitle(L["Ranks"])
-            for _, r in ipairs(list) do
-                GameTooltip:AddDoubleLine(L[r[2]], r[1] .. "+ " .. unit, 1, 0.82, 0.2, 1, 1, 1)
+            -- the left card shows the helper rank for classes that cannot host: then its tip lists helper ranks
+            local asHelper = c.asHelper
+            for _, r in ipairs(asHelper and AT.HELPER_RANKS or list) do
+                GameTooltip:AddDoubleLine(L[r[2]], r[1] .. "+ " .. (asHelper and L["summons helped"] or unit), 1, 0.82, 0.2, 1, 1, 1)
             end
-            GameTooltip:AddLine(" ")
-            GameTooltip:AddLine(L["Stars: the average of the ratings people gave you, one per real ride."], 0.8, 0.8, 0.8, true)
-            if c.locked then GameTooltip:AddLine(L["Host a taxi once to start your driver rank."], 1, 0.4, 0.4, true) end
+            if not asHelper then
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine(L["Stars: the average of the ratings people gave you, one per real ride."], 0.8, 0.8, 0.8, true)
+            end
+            if c.locked and not asHelper then GameTooltip:AddLine(L["Host a taxi once to start your driver rank."], 1, 0.4, 0.4, true) end
             GameTooltip:Show()
         end)
         c:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -3003,8 +3005,8 @@ local function buildRatings()
         return lad
     end
     rateUI.ladder = track("driver", L["Driver ranks - every ride you give counts, free rides too"], AT.DRIVER_RANKS, S.ROLE.warlock)
-    track("pax", "Passenger ranks - every ride you take", AT.PAX_RANKS, S.ROLE.passenger)
-    track("helper", "Helper ranks - every summon you help with", AT.HELPER_RANKS, S.ROLE.helper)
+    track("pax", L["Passenger ranks - every ride you take"], AT.PAX_RANKS, S.ROLE.passenger)
+    track("helper", L["Helper ranks - every summon you help with"], AT.HELPER_RANKS, S.ROLE.helper)
 
     local function listCard(x, title)
         local c = card(p, title, x, -262, 444, 10)
@@ -3090,7 +3092,7 @@ local function renderRatings()
     local data = {
         driver = { n = dn, on = hosted, info = AT.DRIVER_RANK_INFO, unit = L["rides given"], none = L["Host your first taxi to get on the ladder."] },
         pax    = { n = pnn, on = true, info = AT.PAX_RANK_INFO, unit = L["rides taken"] },
-        helper = { n = hn, on = true, info = AT.HELPER_RANK_INFO, unit = "summons helped" },
+        helper = { n = hn, on = true, info = AT.HELPER_RANK_INFO, unit = L["summons helped"] },
     }
     local th = #show == 3 and 96 or 118
     local y = -104
@@ -3142,10 +3144,11 @@ local function renderRatings()
         end
     end
     -- classes that cannot host: the left card shows the helper rank instead of "not a driver yet"
+    rateUI.driver.asHelper = not host
     if not host then
         rateUI.driver.locked = false
         rateUI.driver:SetAlpha(1)
-        rateUI.driver.big:SetText(S.Hex(S.ROLE.helper) .. hn .. "|r " .. GRAY .. "summons helped|r")
+        rateUI.driver.big:SetText(S.Hex(S.ROLE.helper) .. hn .. "|r " .. GRAY .. L["summons helped"] .. "|r")
         rateUI.driver.rank:SetText(hr)
         rateUI.driver.next:SetText(hnext and (L["next rank at"] .. " " .. hnext) or L["the highest rank"])
         if rateUI.driver.title then rateUI.driver.title:SetText(L["As a helper"]); rateUI.driver.title:SetTextColor(S.ROLE.helper[1], S.ROLE.helper[2], S.ROLE.helper[3]) end
@@ -3209,7 +3212,7 @@ local function tile(parent, x, y, w, label, color)
     local f = S.Panel(parent, S.ROW)
     f:SetPoint("TOPLEFT", x, y)
     f:SetSize(w, 52)
-    f.label = S.Text(f, "GameFontHighlightSmall", label, S.GRAY)
+    f.label = S.Text(f, "GameFontHighlightSmall", L[label], S.GRAY)
     f.label:SetPoint("TOPLEFT", 8, -6)
     f.value = S.Text(f, "GameFontNormalLarge", "0", color or S.GOLD)
     f.value:SetPoint("BOTTOMLEFT", 8, 7)
@@ -3261,7 +3264,7 @@ local function buildEarnings()
     local pb = {}
     local x = 0
     for _, d in ipairs({ { "session", "This session" }, { "week", "Last 7 days" }, { "all", "All time" } }) do
-        local b = S.Button(p, d[2], 110, 22, "tab")
+        local b = S.Button(p, L[d[2]], 110, 22, "tab")
         b:SetPoint("TOPLEFT", x, 0)
         b:SetScript("OnClick", function() earn.period = d[1]; AT.Refresh() end)
         pb[d[1]] = b
@@ -3273,7 +3276,7 @@ local function buildEarnings()
     mode:SetPoint("TOPRIGHT", 0, 0)
     mode:SetScript("OnClick", function()
         earn.chartMode = earn.chartMode == "days" and "hours" or "days"
-        mode:SetText(earn.chartMode == "days" and "Show hours" or "Show days")
+        mode:SetText(earn.chartMode == "days" and L["Show hours"] or L["Show days"])
         AT.Refresh()
     end)
 
@@ -3302,7 +3305,7 @@ local function buildEarnings()
     earn.kindBtns = {}
     local kx = 0
     for _, k in ipairs({ { "all", "All" }, { "given", "Rides given" }, { "taken", "Rides taken" }, { "helped", "Helped" } }) do
-        local b = S.Button(hist, k[2], 120, 22, "tab")
+        local b = S.Button(hist, L[k[2]], 120, 22, "tab")
         b:SetPoint("TOPLEFT", kx, 0)
         b:SetScript("OnClick", function() earn.kind = k[1]; earn.histOffset = 0; AT.Refresh() end)
         earn.kindBtns[k[1]] = b
@@ -3321,7 +3324,7 @@ local function buildEarnings()
     hbg:SetColorTexture(0.13, 0.10, 0.06, 1)
     earn.histHead = {}
     for j, c in ipairs(hcols) do
-        local fs = S.Text(hb, "GameFontNormalSmall", c[1], S.HEAD)
+        local fs = S.Text(hb, "GameFontNormalSmall", L[c[1]], S.HEAD)
         earn.histHead[j] = fs
     end
     earn.histRows = {}
@@ -3347,7 +3350,7 @@ local function buildEarnings()
             S.TipOwner(self, "ANCHOR_CURSOR")
             for j, c in ipairs(hcols) do
                 local t = self.cells[j]:GetText()
-                if t and t ~= "" then GameTooltip:AddDoubleLine(c[1], t, 0.9, 0.75, 0.4, 1, 1, 1) end
+                if t and t ~= "" then GameTooltip:AddDoubleLine(L[c[1]], t, 0.9, 0.75, 0.4, 1, 1, 1) end
             end
             GameTooltip:Show()
         end)
@@ -3408,16 +3411,16 @@ local function buildEarnings()
         wait = tile(ov, 4 * (tw + 6), -88, tw, "Avg wait"),
         fav = tile(ov, 5 * (tw + 6), -88, tw, "Favourite stop"),
     }
-    earn.chart = bars(ov, 0, -148, 446, 150, "Summons per day")
+    earn.chart = bars(ov, 0, -148, 446, 150, L["Summons per day"])
     -- days / hours: on the chart it changes
     mode:SetParent(earn.chart)
     mode:ClearAllPoints()
     mode:SetPoint("TOPRIGHT", earn.chart, "TOPRIGHT", -6, -5)
     mode:SetSize(90, 18)
-    earn.top = bars(ov, 454, -148, 446, 150, "Top stops")
+    earn.top = bars(ov, 454, -148, 446, 150, L["Top stops"])
 
     -- helper payouts
-    local pay = card(ov, "Helpers to pay", 0, -306, 446, 160, S.ROLE.helper)
+    local pay = card(ov, L["Helpers to pay"], 0, -306, 446, 160, S.ROLE.helper)
     earn.payRows = {}
     for i = 1, 4 do
         local row = CreateFrame("Frame", nil, pay)
@@ -3433,7 +3436,7 @@ local function buildEarnings()
     end
     earn.payCard = pay
     -- for helpers: the warlocks you helped, and what each paid you
-    local wh = card(ov, "Warlocks you helped", 0, -306, 446, 160, S.ROLE.helper)
+    local wh = card(ov, L["Warlocks you helped"], 0, -306, 446, 160, S.ROLE.helper)
     earn.whCard = wh
     earn.whText = S.Text(wh, "GameFontHighlightSmall", "", S.TEXT)
     earn.whText:SetPoint("TOPLEFT", 10, -28)
@@ -3445,7 +3448,7 @@ local function buildEarnings()
     earn.payEmpty:SetWidth(420)
     earn.payEmpty:SetJustifyH("LEFT")
 
-    local recent = card(ov, "Recent rides", 454, -306, 446, 160)
+    local recent = card(ov, L["Recent rides"], 454, -306, 446, 160)
     earn.recentCard = recent
     earn.recent = S.Text(recent, "GameFontHighlightSmall", "", S.TEXT)
     earn.recent:SetPoint("TOPLEFT", 10, -28)
@@ -3491,7 +3494,7 @@ local function renderHistory(since)
     table.sort(list, function(a, b) return a.t > b.t end)
     local total = 0
     for _, e in ipairs(list) do total = total + (e.fare or 0) end
-    earn.histSum:SetText(#list .. " rides - " .. AT.Money(total, "0") .. (#list > 0 and (" - average " .. AT.Money(total / #list, "0")) or ""))
+    earn.histSum:SetText(AT.LF("%s rides - %s", #list, AT.Money(total, "0")) .. (#list > 0 and (" - " .. AT.LF("average %s", AT.Money(total / #list, "0"))) or ""))
     -- as many rows as the window height allows
     local fit = math.max(1, math.min(#earn.histRows, math.floor(((earn.history and earn.history:GetHeight() or 420) - 54) / 24)))
     earn.histOffset = math.max(0, math.min(earn.histOffset or 0, #list - fit))
@@ -3509,7 +3512,7 @@ local function renderHistory(since)
     end
     if #list == 0 then
         earn.histRows[1]:Show()
-        for j, c in ipairs(earn.histRows[1].cells) do c:SetText(j == 1 and (GRAY .. "No rides yet.|r") or "") end
+        for j, c in ipairs(earn.histRows[1].cells) do c:SetText(j == 1 and (GRAY .. L["No rides yet."] .. "|r") or "") end
     end
     for k, b in pairs(earn.kindBtns) do b:SetStyle(k == earn.kind and "on" or nil) end
 end
@@ -3690,7 +3693,7 @@ local function renderEarnings()
         row:SetShown(o ~= nil)
         if o then
             local here = AT.UnitOf(o.name)
-            row.name:SetText(o.name .. (here and "" or (GRAY .. " (not in group)|r")))
+            row.name:SetText(o.name .. (here and "" or (GRAY .. " " .. L["(not in group)"] .. "|r")))
             row.amount:SetText(AT.Money(o.amount))
             row.btn:SetEnabled(here ~= nil)
             row.btn:SetScript("OnClick", function() AT.PayHelper(o.name) end)
@@ -3702,10 +3705,9 @@ local function renderEarnings()
         local r = db.rides[i]
         local s = AT.GetStop(r.stop)
         lines[#lines + 1] = GRAY .. date("%d.%m %H:%M", r.t) .. "|r  " .. WHITE .. (s and s.name or r.stop) .. "|r  "
-            .. AT.Short(r.passenger) .. "  " .. GOLD .. AT.Money(r.fare) .. "|r " .. GRAY .. "(you " .. AT.Money(r.lock or 0)
-            .. ", helpers " .. AT.Money((r.helper or 0) * (r.helpers or 0)) .. ")|r"
+            .. AT.Short(r.passenger) .. "  " .. GOLD .. AT.Money(r.fare) .. "|r " .. GRAY .. AT.LF("(you %s, helpers %s)", AT.Money(r.lock or 0), AT.Money((r.helper or 0) * (r.helpers or 0))) .. "|r"
     end
-    earn.recent:SetText(#lines > 0 and table.concat(lines, "\n") or (GRAY .. "No summons yet.|r"))
+    earn.recent:SetText(#lines > 0 and table.concat(lines, "\n") or (GRAY .. L["No summons yet."] .. "|r"))
 end
 
 -- ===========================================================================

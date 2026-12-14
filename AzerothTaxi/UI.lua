@@ -196,6 +196,7 @@ local function buildBar()
     bar.stars = CreateFrame("Frame", nil, bar)
     bar.stars:SetSize(5 * 18, 16)
     bar.stars:SetPoint("TOPLEFT", bar.sub, "BOTTOMLEFT", 0, -2)
+    bar.stars:SetFrameLevel(bar:GetFrameLevel() + 6)   -- above anything else on the bar, so a click lands on the stars
     bar.stars.btns = {}
     for i = 1, 5 do
         local b = CreateFrame("Button", nil, bar.stars)
@@ -253,10 +254,10 @@ local function buildBar()
     bar.ad:HookScript("OnEnter", function(self)
         S.TipOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:AddLine(L["Advertise your rides"])
-        GameTooltip:AddLine("Puts a random ad for your taxi and Azeroth Taxi into your chat box, for the " .. AT.ServicesName() .. " channel.", 1, 1, 1, true)
+        GameTooltip:AddLine(AT.LF("Puts a random ad for your taxi and Azeroth Taxi into your chat box, for the %s channel.", AT.ServicesName()), 1, 1, 1, true)
         GameTooltip:AddLine(L["Nothing is sent until you press Enter. Esc drops it."], 0.6, 0.6, 0.6, true)
         local _, off = AT.ServicesChannel and AT.ServicesChannel()
-        if off then GameTooltip:AddLine(AT.ServicesName() .. " is off here.", 1, 0.5, 0.25, true) end
+        if off then GameTooltip:AddLine(AT.LF("%s is off here.", AT.ServicesName()), 1, 0.5, 0.25, true) end
         GameTooltip:Show()
     end)
     bar.ad:HookScript("OnLeave", function() GameTooltip:Hide() end)
@@ -293,7 +294,7 @@ local function buildBar()
     summonBtn.label:SetPoint("CENTER")
     summonBtn:SetScript("OnEnter", function(self)
         S.TipOwner(self, "ANCHOR_RIGHT")
-        S.TipTitle("Summon next")
+        S.TipTitle(L["Summon next"])
         GameTooltip:AddLine(L["Targets the next passenger and casts Ritual of Summoning. Your two helpers click the portal."], 1, 1, 1, true)
         GameTooltip:Show()
     end)
@@ -325,13 +326,13 @@ local function updateSecure()
     if InCombatLockdown() then secureDirty = true; return end
     secureDirty = false
     placeSummon()
-    local show, macro, label = false, "", "Summon"
+    local show, macro, label = false, "", L["Summon"]
     if AzerothTaxiDB.taxiOn and AT.IsWarlock() and bar:IsShown() then
         local e, unit = AT.NextPassenger()
         if e and unit then
             show = true
             macro = "/target " .. unit .. "\n/cast " .. AT.RitualName()
-            label = "Summon " .. AT.Short(e.name)
+            label = AT.LF("Summon %s", AT.Short(e.name))
         end
     elseif AzerothTaxiDB.taxiOn and AT.IsMage() and bar:IsShown() then
         local stopId, n = AT.NextPortal()
@@ -404,17 +405,17 @@ local function barSteps()
         local who = r.chosen and AT.Short(r.chosen.name) or nil
         local state = r.state == "failed" and (r.failedAt or "search") or r.state
         if (r.chosen and r.chosen.kind == "portal") or (not r.chosen and r.how == "mage") then
-            local list = { "Find a mage near you", "Mage found" .. (who and (": " .. who .. " - " .. AT.Money(r.chosen.price)) or ""),
-                "Join " .. (who or "the mage") .. "'s group", "Walk to the mage and pay first", "Portal opens - click it", "Arrive in " .. r.stop.name, "Rate the mage" }
+            local list = { L["Find a mage near you"], L["Mage found"] .. (who and (": " .. who .. " - " .. AT.Money(r.chosen.price)) or ""),
+                AT.LF("Join %s's group", who or L["the mage"]), L["Walk to the mage and pay first"], L["Portal opens - click it"], AT.LF("Arrive in %s", r.stop.name), L["Rate the mage"] }
             local at = ORDER_PORTAL[state] or 1
             if r.state == "paid" then at = r.rated and 8 or 7 end
             return stepLines(list, at, r.state == "failed")
         end
-        local list = { "Find a taxi to " .. r.stop.name, "Taxi found" .. (who and (": " .. who .. " - " .. AT.Money(r.chosen.price)) or ""),
-            "Join " .. (who or "the warlock") .. "'s group", "Accept the summon", "Pay the driver", "Rate the ride" }
+        local list = { AT.LF("Find a taxi to %s", r.stop.name), L["Taxi found"] .. (who and (": " .. who .. " - " .. AT.Money(r.chosen.price)) or ""),
+            AT.LF("Join %s's group", who or L["the warlock"]), L["Accept the summon"], L["Pay the driver"], L["Rate the ride"] }
         local at = ORDER_SUMMON[state] or 1
         if r.state == "paid" then at = r.rated and 7 or 6 end
-        if state == "group" and not r.summonUp then list[4] = "Accept the summon (the ritual starts soon)" end
+        if state == "group" and not r.summonUp then list[4] = L["Accept the summon (the ritual starts soon)"] end
         return stepLines(list, at, r.state == "failed")
     end
     -- helper with a warlock
@@ -422,21 +423,21 @@ local function barSteps()
     if w then
         local unit = AT.UnitOf and AT.UnitOf(w)
         local near = unit and AT.HelperNear(unit)
-        local list = { "Join " .. AT.Short(w) .. "'s group", "Stand next to him (40 yards)", "Wait for a passenger", "Click the portal when it opens" }
+        local list = { AT.LF("Join %s's group", AT.Short(w)), L["Stand next to him (40 yards)"], L["Wait for a passenger"], L["Click the portal when it opens"] }
         local at = 2
         if near or not unit then at = 3 end
         if AT.help.readyAt and GetTime() - AT.help.readyAt < 120 then at = 4 end
         if AT.help.clickAt then at = 4 end
         local lines = stepLines(list, at)
-        if (AT.helpSession.summons or 0) > 0 then lines[#lines + 1] = "|cff9a9a9aSummons helped this session: " .. AT.helpSession.summons .. "|r" end
+        if (AT.helpSession.summons or 0) > 0 then lines[#lines + 1] = "|cff9a9a9a" .. AT.LF("Summons helped this session: %s", AT.helpSession.summons) .. "|r" end
         return lines
     end
     -- host: the next passenger
     if db.taxiOn and AT.HostKind() and AT.host.queue[1] then
         local e = AT.host.queue[1]
         local mage = e.kind == "portal"
-        local list = mage and { "Invite " .. AT.Short(e.name), AT.Short(e.name) .. " in your group", "He pays you first", "Open the portal" }
-            or { "Invite " .. AT.Short(e.name), AT.Short(e.name) .. " in your group", "Two helpers near you", "Summon him (Summon button)", "He pays you" }
+        local list = mage and { AT.LF("Invite %s", AT.Short(e.name)), AT.LF("%s in your group", AT.Short(e.name)), L["He pays you first"], L["Open the portal"] }
+            or { AT.LF("Invite %s", AT.Short(e.name)), AT.LF("%s in your group", AT.Short(e.name)), L["Two helpers near you"], L["Summon him (Summon button)"], L["He pays you"] }
         local at = 1
         if e.invitedAt then at = 2 end
         if e.inGroup then at = 3 end
@@ -448,10 +449,66 @@ local function barSteps()
             if e.arrived then at = 5 end
         end
         local lines = stepLines(list, at)
-        if #AT.host.queue > 1 then lines[#lines + 1] = "|cff9a9a9a+" .. (#AT.host.queue - 1) .. " more in the queue|r" end
+        if #AT.host.queue > 1 then lines[#lines + 1] = "|cff9a9a9a" .. AT.LF("+%s more in the queue", #AT.host.queue - 1) .. "|r" end
         return lines
     end
     return nil
+end
+
+-- After a ride: a window in the middle of the screen asks to rate the driver, so nobody misses it
+-- (the bar may be minimised or out of sight). One per ride; "Later" keeps it for the Ratings tab.
+function AT.BuildRatePopup()
+    local f = S.Panel(UIParent, { 0.07, 0.06, 0.05, 0.96 })
+    f:SetSize(300, 112)
+    f:SetPoint("TOP", 0, -170)
+    f:SetFrameStrata("DIALOG")
+    f:SetToplevel(true)
+    f:EnableMouse(true)
+    f:Hide()
+    f.title = S.Text(f, "GameFontNormalLarge", "", S.GOLD)
+    f.title:SetPoint("TOP", 0, -14)
+    f.sub = S.Text(f, "GameFontHighlightSmall", L["How was the ride? Click the stars."], S.TEXT)
+    f.sub:SetPoint("TOP", f.title, "BOTTOM", 0, -6)
+    f.btns = {}
+    local function paint(n)
+        for j, o in ipairs(f.btns) do o.tex:SetDesaturated(j > n); o.tex:SetAlpha(j > n and 0.4 or 1) end
+    end
+    for i = 1, 5 do
+        local b = CreateFrame("Button", nil, f)
+        b:SetSize(28, 28)
+        b:SetPoint("TOPLEFT", f, "TOP", -84 + (i - 1) * 34, -54)
+        b.tex = b:CreateTexture(nil, "ARTWORK")
+        b.tex:SetAllPoints()
+        b.tex:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_1")
+        b:SetScript("OnEnter", function() paint(i) end)
+        b:SetScript("OnLeave", function() paint(0) end)
+        b:SetScript("OnClick", function()
+            f:Hide()
+            AT.Rate(i)
+        end)
+        f.btns[i] = b
+    end
+    local later = S.Button(f, L["Later"], 80, 20)
+    later:SetPoint("BOTTOMRIGHT", -8, 8)
+    later:SetScript("OnClick", function()
+        f:Hide()
+        AT.Say(L["You can rate the ride later in the Ratings tab, for a week."])
+    end)
+    f.later = later
+    function AT.ShowRatePopup(r)
+        if not r or not r.chosen or r.rated or r.ratePopup == true then return end
+        r.ratePopup = true
+        f.ride = r
+        f.title:SetText(AT.LF("Rate %s", AT.Short(r.chosen.name)))
+        paint(0)
+        f:Show()
+        if PlaySound then pcall(PlaySound, 8959) end
+    end
+    f:SetScript("OnUpdate", function(self)
+        -- the ride was rated on the bar, or is gone: close
+        local r = AT.ride
+        if not r or r ~= self.ride or r.rated then self:Hide() end
+    end)
 end
 
 local function refreshBar()
@@ -480,22 +537,22 @@ local function refreshBar()
         local stop = r.stop.name
         if r.state == "search" or r.state == "offers" then
             icon = "Interface\\Icons\\INV_Misc_Spyglass_03"
-            title = tc .. "Azeroth Taxi|r " .. GRAY .. "to|r " .. stop
+            title = tc .. "Azeroth Taxi|r " .. GRAY .. L["to"] .. "|r " .. stop
             local b = r.burst
             local total = math.max(b.sent, b.found + (r.fromBook or 0))
             if r.state == "offers" then
-                sub = "Offers: " .. WHITE .. #r.offers .. "|r - picking the best taxi..."
+                sub = AT.LF("Offers: %s - picking the best taxi...", WHITE .. #r.offers .. "|r")
             else
-                sub = "Searching... asked " .. WHITE .. b.sent .. "|r of " .. total .. (r.how == "mage" and " mages" or " warlocks")
-                    .. (r.users > 0 and (" - " .. WHITE .. r.users .. "|r taxi users found") or "")
-                    .. (r.flight and r.users == 0 and (GRAY .. " - by flight " .. AT.MinutesText(r.flight) .. "|r") or "")
+                sub = AT.LF(r.how == "mage" and "Searching... asked %s of %s mages" or "Searching... asked %s of %s warlocks", WHITE .. b.sent .. "|r", total)
+                    .. (r.users > 0 and (" - " .. AT.LF("%s taxi users found", WHITE .. r.users .. "|r")) or "")
+                    .. (r.flight and r.users == 0 and (GRAY .. " - " .. AT.LF("by flight %s", AT.MinutesText(r.flight)) .. "|r") or "")
             end
             bar.progress:Show()
             bar.progress:SetStatusBarColor(unpack(S.ROLE.passenger))
             bar.progress:SetValue(math.min(1, (GetTime() - r.at) / C.SEARCH_TIMEOUT))
-            setAction("Stop", function() AT.CancelRide() end)
+            setAction(L["Stop"], function() AT.CancelRide() end)
             if r.other then
-                bar.alt:SetText(r.other == "mage" and "Ask mages here too" or "Ask warlocks too")
+                bar.alt:SetText(r.other == "mage" and L["Ask mages here too"] or L["Ask warlocks too"])
                 bar.alt:SetScript("OnClick", function() AT.SearchMore(r.other) end)
                 bar.alt:Show()
             end
@@ -505,61 +562,66 @@ local function refreshBar()
             if r.chosen.rides then rk, rkc = AT.DriverRankFor(r.chosen.rides) end
             title = WHITE .. AT.Short(r.chosen.name) .. "|r " .. (rk ~= "" and (rkc .. rk .. "|r ") or "")
                 .. AT.RatingText(r.chosen.rating, r.chosen.ratings) .. " " .. GRAY .. "-|r " .. AT.Money(r.chosen.price)
-                .. GRAY .. (r.chosen.kind == "portal" and " - portal" or (" - helpers " .. math.min(r.chosen.helpers, C.HELPERS) .. "/" .. C.HELPERS)) .. "|r"
-            sub = (r.chosen.join and (r.askLeader and ("Ask " .. WHITE .. AT.Short(r.askLeader) .. "|r to invite " .. AT.Short(r.chosen.name) .. " - your whisper is open, press Enter")
-                    or ("Inviting " .. AT.Short(r.chosen.name) .. " into your group - your group stays together")))
-                or (r.invited and "Invite sent - joining the taxi..."
-                or (r.chosen.onCall and "Mage on call - he is logging in, about 2-3 min. Stay in this zone." or "Waiting for the invite..."))
-                .. (r.chosen.speed and (GRAY .. " - his rides take ~" .. (r.chosen.speed < 90 and (r.chosen.speed .. " s") or AT.MinutesText(r.chosen.speed)) .. "|r") or "")
-            setAction("Cancel", function() AT.CancelRide() end)
+                .. GRAY .. (r.chosen.kind == "portal" and (" - " .. L["portal"]) or (" - " .. L["helpers"] .. " " .. math.min(r.chosen.helpers, C.HELPERS) .. "/" .. C.HELPERS)) .. "|r"
+            sub = (r.chosen.join and (r.askLeader and AT.LF("Ask %s to invite %s - your whisper is open, press Enter", WHITE .. AT.Short(r.askLeader) .. "|r", AT.Short(r.chosen.name))
+                    or AT.LF("Inviting %s into your group - your group stays together", AT.Short(r.chosen.name))))
+                or (r.invited and L["Invite sent - joining the taxi..."]
+                or (r.chosen.onCall and L["Mage on call - he is logging in, about 2-3 min. Stay in this zone."] or L["Waiting for the invite..."]))
+                .. (r.chosen.speed and (GRAY .. " - " .. AT.LF("his rides take ~%s", (r.chosen.speed < 90 and AT.LF("%s s", r.chosen.speed) or AT.MinutesText(r.chosen.speed))) .. "|r") or "")
+            setAction(L["Cancel"], function() AT.CancelRide() end)
         elseif r.state == "group" and r.chosen.kind == "portal" then
             icon = "Interface\\AddOns\\AzerothTaxi\\Media\\host_mage"
             setRole("mage")
-            title = S.Hex(S.ROLE.mage) .. "Portal to|r " .. stop
-            sub = "Walk to " .. WHITE .. r.chosen.name .. "|r - in your group, see the map"
-            setAction("Cancel", function() AT.CancelRide() end)
+            title = S.Hex(S.ROLE.mage) .. L["Portal to"] .. "|r " .. stop
+            sub = AT.LF("Walk to %s - in your group, see the map", WHITE .. r.chosen.name .. "|r")
+            setAction(L["Cancel"], function() AT.CancelRide() end)
         elseif r.state == "arrived" and r.chosen.kind == "portal" then
             icon = "Interface\\Icons\\INV_Misc_Coin_01"
             setRole("mage")
-            title = S.Hex(S.ROLE.mage) .. "Portal to|r " .. stop
-            sub = "Pay first, then the portal opens: " .. WHITE .. AT.Money(r.chosen.price) .. "|r to " .. r.chosen.name
-            setAction(r.chosen.price > 0 and ("Pay " .. AT.Money(r.chosen.price)) or "Thanks!", function() AT.Pay() end, "primary")
+            title = S.Hex(S.ROLE.mage) .. L["Portal to"] .. "|r " .. stop
+            sub = AT.LF("Pay first, then the portal opens: %s to %s", WHITE .. AT.Money(r.chosen.price) .. "|r", r.chosen.name)
+            setAction(r.chosen.price > 0 and AT.LF("Pay %s", AT.Money(r.chosen.price)) or L["Thanks!"], function() AT.Pay() end, "primary")
             bar.glow:Show(); bar.glowAnim:Play()
         elseif r.state == "portal" then
             icon = "Interface\\AddOns\\AzerothTaxi\\Media\\host_mage"
             setRole("mage")
-            title = S.Hex(S.ROLE.mage) .. "Portal to|r " .. stop
+            title = S.Hex(S.ROLE.mage) .. L["Portal to"] .. "|r " .. stop
             if r.portalUp then
-                sub = FEL .. "The portal is open - click it!|r"
+                sub = FEL .. L["The portal is open - click it!"] .. "|r"
                 bar.glow:Show(); bar.glowAnim:Play()
             else
-                sub = "Paid. " .. r.chosen.name .. " opens the portal now..."
+                sub = AT.LF("Paid. %s opens the portal now...", r.chosen.name)
             end
-            setAction("Close", function() AT.ride = nil; AT.Refresh() end)
+            setAction(L["Close"], function() AT.ride = nil; AT.Refresh() end)
         elseif r.state == "group" then
             icon = "Interface\\AddOns\\AzerothTaxi\\Media\\host_warlock"
-            title = tc .. "Summon incoming|r " .. GRAY .. "to|r " .. stop
+            title = tc .. L["Summon incoming"] .. "|r " .. GRAY .. L["to"] .. "|r " .. stop
             if r.summonUp then
-                sub = FEL .. "Accept the summon now|r"
+                sub = FEL .. L["Accept the summon now"] .. "|r"
                 bar.glow:Show(); bar.glowAnim:Play()
             else
-                sub = "In " .. r.chosen.name .. "'s group - the ritual starts soon"
+                sub = AT.LF("In %s's group - the ritual starts soon", r.chosen.name)
             end
-            setAction("Cancel", function() AT.CancelRide() end)
+            setAction(L["Cancel"], function() AT.CancelRide() end)
         elseif r.state == "arrived" then
             icon = "Interface\\Icons\\INV_Misc_Coin_01"
-            title = tc .. "Arrived:|r " .. stop
-            sub = "Fare: " .. WHITE .. AT.Money(r.chosen.price) .. "|r to " .. r.chosen.name
-            setAction(r.chosen.price > 0 and ("Pay " .. AT.Money(r.chosen.price)) or "Thanks!", function() AT.Pay() end, "primary")
+            title = tc .. L["Arrived:"] .. "|r " .. stop
+            sub = AT.LF("Fare: %s to %s", WHITE .. AT.Money(r.chosen.price) .. "|r", r.chosen.name)
+            setAction(r.chosen.price > 0 and AT.LF("Pay %s", AT.Money(r.chosen.price)) or L["Thanks!"], function() AT.Pay() end, "primary")
             bar.glow:Show(); bar.glowAnim:Play()
         else   -- paid, failed
             icon = r.state == "paid" and "Interface\\Icons\\INV_Misc_Coin_01" or "Interface\\Icons\\INV_Misc_QuestionMark"
             title = tc .. "Azeroth Taxi|r"
             sub = r.msg or ""
             if r.state == "failed" then
-                setAction("Retry", function() AT.StartRide(r.stop.id) end)
+                setAction(L["Retry"], function() AT.StartRide(r.stop.id) end)
             else
-                setAction("Close", function() AT.ride = nil; AT.Refresh() end)
+                setAction(L["Close"], function() AT.ride = nil; AT.Refresh() end)
+                if r.chosen and not r.rated and AT.ShowRatePopup and not r.ratePopup then
+                    local ride = r
+                    C_Timer.After(1.5, function() if AT.ride == ride then AT.ShowRatePopup(ride) end end)
+                    r.ratePopup = "soon"
+                end
                 if r.chosen then
                     bar.stars.mode = "driver"
                     bar.stars:Show()
@@ -568,7 +630,7 @@ local function refreshBar()
                         o.tex:SetDesaturated(not lit); o.tex:SetAlpha(lit and 1 or (r.rated and 0.35 or 0.6))
                         o:SetEnabled(not r.rated)
                     end
-                    title = tc .. (r.rated and "Thanks for rating|r " or "Rate|r ") .. AT.Short(r.chosen.name)
+                    title = tc .. (r.rated and L["Thanks for rating"] or L["Rate"]) .. "|r " .. AT.Short(r.chosen.name)
                 end
             end
         end
@@ -589,28 +651,28 @@ local function refreshBar()
         local tc = setRole("mage")
         icon = "Interface\\AddOns\\AzerothTaxi\\Media\\host_mage"
         local zone = AT.str(GetRealZoneText and GetRealZoneText()) or "?"
-        title = tc .. "Portals|r " .. zone .. " " .. GRAY .. "-|r " .. AT.Money(AT.MyPortalPrice())
+        title = tc .. L["Portals"] .. "|r " .. zone .. " " .. GRAY .. "-|r " .. AT.Money(AT.MyPortalPrice())
         local stopId, n, waiting = AT.NextPortal()
-        local runes = AT.NoReagent() and (FEL .. "no runes needed|r") or ((AT.Runes() < 3 and "|cffff6060" or FEL) .. "runes " .. AT.Runes() .. "|r")
-        sub = runes .. GRAY .. " - queue " .. #AT.host.queue .. (waiting > 0 and (" - " .. waiting .. " to pay") or "") .. "|r"
-            .. (stopId and (" - " .. FEL .. "open " .. AT.PortalName(stopId) .. "|r") or "")
-        setAction("Portals off", function() AT.SetTaxi(false) end)
+        local runes = AT.NoReagent() and (FEL .. L["no runes needed"] .. "|r") or ((AT.Runes() < 3 and "|cffff6060" or FEL) .. AT.LF("runes %s", AT.Runes()) .. "|r")
+        sub = runes .. GRAY .. " - " .. AT.LF("queue %s", #AT.host.queue) .. (waiting > 0 and (" - " .. AT.LF("%s to pay", waiting)) or "") .. "|r"
+            .. (stopId and (" - " .. FEL .. AT.LF("open %s", AT.PortalName(stopId)) .. "|r") or "")
+        setAction(L["Portals off"], function() AT.SetTaxi(false) end)
     elseif hostOn then
         local tc = setRole("warlock")
         icon = "Interface\\AddOns\\AzerothTaxi\\Media\\host_warlock"
         local station = AT.Station()
-        title = tc .. "Taxi|r " .. (station and station.name or (GRAY .. "no stop here|r")) .. " " .. GRAY .. "-|r " .. AT.Money(AT.MyPrice())
+        title = tc .. L["Taxi"] .. "|r " .. (station and station.name or (GRAY .. L["no stop here"] .. "|r")) .. " " .. GRAY .. "-|r " .. AT.Money(AT.MyPrice())
         local shards, free = AT.Shards(), AT.FreeShards()
-        local shardText = (free <= C.SHARD_WARN and "|cffff6060" or FEL) .. "shards " .. shards .. "|r"
+        local shardText = (free <= C.SHARD_WARN and "|cffff6060" or FEL) .. AT.LF("shards %s", shards) .. "|r"
         local helpers, far = AT.ReadyHelpers()
         local next = AT.NextPassenger()
-        sub = shardText .. GRAY .. " - helpers near " .. (helpers >= C.HELPERS and FEL or "|cffffd100") .. helpers .. "/" .. C.HELPERS
-            .. (#far > 0 and ("|cffff8020 (" .. #far .. " too far)|r") or "")
-            .. (AT.FakeHelpers() and "|cffff8040 (simulated)|r" or "")
-            .. GRAY .. " - queue " .. #AT.host.queue .. "|r" .. (next and (" - next " .. WHITE .. AT.Short(next.name) .. "|r") or "")
+        sub = shardText .. GRAY .. " - " .. L["helpers near"] .. " " .. (helpers >= C.HELPERS and FEL or "|cffffd100") .. helpers .. "/" .. C.HELPERS
+            .. (#far > 0 and ("|cffff8020 (" .. AT.LF("%s too far", #far) .. ")|r") or "")
+            .. (AT.FakeHelpers() and ("|cffff8040 (" .. L["simulated"] .. ")|r") or "")
+            .. GRAY .. " - " .. AT.LF("queue %s", #AT.host.queue) .. "|r" .. (next and (" - " .. L["next"] .. " " .. WHITE .. AT.Short(next.name) .. "|r") or "")
         for id, w in pairs(AT.host.wanted) do
             local s = AT.GetStop(id)
-            if s then sub = sub .. " - |cffff8020wanted: " .. s.name .. " (" .. w.count .. ")|r"; break end
+            if s then sub = sub .. " - |cffff8020" .. AT.LF("wanted: %s (%s)", s.name, w.count) .. "|r"; break end
         end
         if db.testMode and next then
             setAction("Done (test)", function() AT.TestDone() end)
@@ -652,25 +714,25 @@ local function refreshBar()
         local w = AT.help.warlock
 
         title = tc .. (db.helperOn and L["You are a helper"] or L["Helping"]) .. "|r " .. GRAY .. "- " .. ((GetRealZoneText and GetRealZoneText()) or "") .. "|r"
-            .. (w and (" " .. GRAY .. "with|r " .. AT.Short(w)) or "")
+            .. (w and (" " .. GRAY .. L["with"] .. "|r " .. AT.Short(w)) or "")
         local called = AT.help.called
         if called and GetTime() - called.t > 120 then AT.help.called, called = nil, nil end
         if AT.help.clickAt then
-            sub = FEL .. "Click the summoning portal now and stand still!|r"
+            sub = FEL .. L["Click the summoning portal now and stand still!"] .. "|r"
             bar.glow:Show(); bar.glowAnim:Play()
         elseif called and not w then
-            title = tc .. "HELP WANTED|r " .. GRAY .. "-|r " .. WHITE .. AT.Short(called.from) .. "|r " .. GRAY .. "needs you|r"
-            sub = "Accept his invite and walk to him at " .. WHITE .. called.stop .. "|r"
-                .. ((called.share or 0) > 0 and (" - " .. FEL .. "+" .. AT.Money(called.share) .. " per summon|r") or "")
+            title = tc .. L["HELP WANTED"] .. "|r " .. GRAY .. "-|r " .. WHITE .. AT.Short(called.from) .. "|r " .. GRAY .. L["needs you"] .. "|r"
+            sub = AT.LF("Accept his invite and walk to him at %s", WHITE .. called.stop .. "|r")
+                .. ((called.share or 0) > 0 and (" - " .. FEL .. "+" .. AT.Money(called.share) .. " " .. L["per summon"] .. "|r") or "")
             bar.glow:Show(); bar.glowAnim:Play()
         elseif w and GetTime() - (AT.help.since or 0) < 120 and AT.helpSession.summons == 0 then
             -- just joined: who, where, what next
             sub = L["Walk to"] .. " " .. WHITE .. AT.Short(w) .. "|r " .. GRAY .. L["(on your map)"] .. "|r " .. L["and wait - the bar glows when to click."]
             bar.glow:Show(); bar.glowAnim:Play()
         elseif w then
-            sub = "Summons " .. WHITE .. AT.helpSession.summons .. "|r - earned " .. WHITE .. AT.Money(AT.helpSession.earned) .. "|r this session"
+            sub = AT.LF("Summons %s - earned %s this session", WHITE .. AT.helpSession.summons .. "|r", WHITE .. AT.Money(AT.helpSession.earned) .. "|r")
         elseif AT.HelperHidden and AT.HelperHidden() then
-            sub = "|cffff9040" .. (IsInGroup() and "Hidden: you are in a group. Leave it to be seen." or AT.HelperHidden()) .. "|r"
+            sub = "|cffff9040" .. (IsInGroup() and L["Hidden: you are in a group. Leave it to be seen."] or AT.HelperHidden()) .. "|r"
         else
             sub = L["Warlocks near you see you and can call you. You join by yourself."]
         end
@@ -682,7 +744,7 @@ local function refreshBar()
         bar.stars.mode = "pax"
         bar.stars:Show()
         for _, o in ipairs(bar.stars.btns) do o.tex:SetDesaturated(true); o.tex:SetAlpha(0.6); o:SetEnabled(true) end
-        sub = "Rate passenger " .. WHITE .. AT.Short(x.name) .. "|r" .. GRAY .. "  - or skip|r"
+        sub = AT.LF("Rate passenger %s", WHITE .. AT.Short(x.name) .. "|r") .. GRAY .. "  - " .. L["or skip"] .. "|r"
         bar.alt:SetText(L["Skip rating"])
         bar.alt:SetScript("OnClick", AT.SkipPassengerRating)
         bar.alt:Show()
@@ -693,7 +755,7 @@ local function refreshBar()
         if bar.alt:IsShown() then bar.ad:SetPoint("TOPRIGHT", bar.alt, "TOPLEFT", -4, 0)
         else bar.ad:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", -10, -2) end
         local cd = AT.AdCooldown and AT.AdCooldown() or 0
-        bar.ad:SetText(cd > 0 and string.format("Advertise %d:%02d", math.floor(cd / 60), cd % 60) or "Advertise")
+        bar.ad:SetText(cd > 0 and AT.LF("Advertise %s", string.format("%d:%02d", math.floor(cd / 60), cd % 60)) or L["Advertise"])
         bar.ad:SetEnabled(cd == 0)
         -- dimmed where Services is off (outside cities); a click says why
         local _, off = AT.ServicesChannel and AT.ServicesChannel()
@@ -744,8 +806,7 @@ local function refreshBar()
     -- hosting, but away or on a flight: say so, nobody sees the taxi meanwhile
     local paused = (hostOn and not r) and AT.PausedWhy and AT.PausedWhy()
     if paused then
-        sub = "|cffff9040Paused: " .. (paused == "afk" and "you are away (AFK)" or "you are on a flight")
-            .. " - travellers do not see your taxi until you are back.|r"
+        sub = "|cffff9040" .. AT.LF("Paused: %s - travellers do not see your taxi until you are back.", (paused == "afk" and L["you are away (AFK)"] or L["you are on a flight"])) .. "|r"
     end
     bar.title:SetText(title)
     bar.sub:SetText(sub)
@@ -823,11 +884,11 @@ local function buildMinimap()
     end)
     mm:SetScript("OnEnter", function(self)
         S.TipOwner(self, "ANCHOR_LEFT")
-        S.TipTitle("Azeroth Taxi", "Summons and portals between players")
+        S.TipTitle(L["Azeroth Taxi"], L["Summons and portals between players"])
         GameTooltip:AddLine(" ")
         S.TipHint(L["Left-click: open Azeroth Taxi"])
-        S.TipHint("Right-click: options")
-        S.TipHint("Drag: move")
+        S.TipHint(L["Right-click: options"])
+        S.TipHint(L["Drag: move"])
         GameTooltip:Show()
     end)
     mm:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -844,10 +905,47 @@ local optionPages = {}
 
 -- An options page: the main one, or a sub-page under the + in Esc > Options > AddOns
 local function optionsPage(name, title, desc)
-    local f = CreateFrame("Frame")
-    f:Hide()
+    -- the page Blizzard shows is "outer"; everything goes on "f", a scroll child, so a long page
+    -- (or a long translation) scrolls instead of running past the frame
+    local outer = CreateFrame("Frame")
+    outer:Hide()
+    outer.name = name
+    local sf = CreateFrame("ScrollFrame", nil, outer, "UIPanelScrollFrameTemplate")
+    sf:SetPoint("TOPLEFT", 0, -4)
+    sf:SetPoint("BOTTOMRIGHT", -28, 4)
+    local f = CreateFrame("Frame", nil, sf)
+    f:SetSize(600, 400)
+    sf:SetScrollChild(f)
+    f.outer, f.scroll = outer, sf
     f.name = name
     f.checks = {}
+    local function fit()
+        local w = sf:GetWidth() or 0
+        if w > 50 then f:SetWidth(w) end
+        -- the height of everything on the page: the lowest child or text
+        local top, low = f:GetTop(), nil
+        if top then
+            local function scan(...)
+                for i = 1, select("#", ...) do
+                    local o = select(i, ...)
+                    if o and o:IsShown() and o.GetBottom then
+                        local b = o:GetBottom()
+                        if b and (not low or b < low) then low = b end
+                    end
+                end
+            end
+            scan(f:GetChildren())
+            scan(f:GetRegions())
+        end
+        local h = math.max(-(f.y or 0) + 40, low and (top - low + 24) or 0, 100)
+        f:SetHeight(h)
+        local range = math.max(0, h - (sf:GetHeight() or 0))
+        if sf.ScrollBar then sf.ScrollBar:SetShown(range > 1) end
+        if range <= 1 then sf:SetVerticalScroll(0) end
+    end
+    f.Fit = fit
+    outer:SetScript("OnShow", function() fit(); if C_Timer then C_Timer.After(0, fit); C_Timer.After(0.2, fit) end end)
+    sf:SetScript("OnSizeChanged", fit)
     f:SetScript("OnShow", function(self) for _, sync in ipairs(self.checks) do sync() end end)
     local t = S.Text(f, "GameFontNormalLarge", L[title or name], S.GOLD)
     t:SetPoint("TOPLEFT", 16, -16)
@@ -889,7 +987,7 @@ local function optionsPage(name, title, desc)
         self.y = self.y - (tip and math.max(44, 22 + (tipH or 0) + 6) or 30)
         return cb
     end
-    optionPages[#optionPages + 1] = f
+    optionPages[#optionPages + 1] = outer
     return f
 end
 
@@ -920,16 +1018,12 @@ local function buildOptions()
     local W = S.Hex(S.ROLE.warlock)
     local M = S.Hex(S.ROLE.mage)
     local H = S.Hex(S.ROLE.helper)
-    block("Travel",
-        "Pick a city, a dungeon or a raid and click " .. S.Hex(S.GOLD) .. "Summon me|r. The addon finds a warlock or a mage "
-        .. "who gives rides there and puts you in their group. A few seconds later you are there - then you pay the driver.")
-    block("Earn gold",
-        W .. "Warlocks|r and " .. M .. "mages|r: host a taxi. Set your price, and travellers come to you.\n"
-        .. H .. "Everyone else|r: become a helper. Click a warlock's summoning portal and share a third of every fare - any class, any level.")
-    block("Fair prices",
-        "Every driver sets his own price - any price, or free - and the addon suggests one from what other taxis ask, so it follows the market.\n"
-        .. S.Hex(S.ROLE.fel) .. "Free rides grow the taxi.|r The more players have the addon, the more taxis there are. "
-        .. "A few free summons for newcomers, low levels or your guild go a long way.")
+    block(L["Travel"],
+        AT.LF("Pick a city, a dungeon or a raid and click %sSummon me|r. The addon finds a warlock or a mage who gives rides there and puts you in their group. A few seconds later you are there - then you pay the driver.", S.Hex(S.GOLD)))
+    block(L["Earn gold"],
+        AT.LF("%sWarlocks|r and %smages|r: host a taxi. Set your price, and travellers come to you.\n%sEveryone else|r: become a helper. Click a warlock's summoning portal and share a third of every fare - any class, any level.", W, M, H))
+    block(L["Fair prices"],
+        AT.LF("Every driver sets his own price - any price, or free - and the addon suggests one from what other taxis ask, so it follows the market.\n%sFree rides grow the taxi.|r The more players have the addon, the more taxis there are. A few free summons for newcomers, low levels or your guild go a long way.", S.Hex(S.ROLE.fel)))
 
     local welcomeBtn = S.Button(panel, L["Roles"], 150, 24)
     welcomeBtn:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -22)
@@ -943,12 +1037,11 @@ local function buildOptions()
     local tourMain = S.Button(panel, L["Quick tour"], 150, 24)
     tourMain:SetPoint("LEFT", howBtn, "RIGHT", 8, 0)
     tourMain:SetScript("OnClick", function() if AT.ShowTour then AT.ShowTour() end end)
-    local cmds = S.Text(panel, "GameFontHighlightSmall", GRAY .. "All settings: click + next to Azeroth Taxi on the left. Commands lists everything you can type.|r", S.GRAY)
+    local cmds = S.Text(panel, "GameFontHighlightSmall", GRAY .. L["All settings: click + next to Azeroth Taxi on the left. Commands lists everything you can type."] .. "|r", S.GRAY)
     cmds:SetPoint("TOPLEFT", welcomeBtn, "BOTTOMLEFT", 0, -10)
     -- a little joke from the author
     local ps = S.Text(panel, "GameFontHighlightSmall", "", S.TEXT)
-    ps:SetText(S.Hex(S.GOLD) .. "P.S.|r Fair prices for everyone - except " .. S.Hex(S.ROLE.helper) .. "Cleric Eastwood|r, the author of this addon. "
-        .. "He always rides for free. House rules!")
+    ps:SetText(AT.LF("%sP.S.|r Fair prices for everyone - except %sCleric Eastwood|r, the author of this addon. He always rides for free. House rules!", S.Hex(S.GOLD), S.Hex(S.ROLE.helper)))
     ps:SetPoint("TOPLEFT", cmds, "BOTTOMLEFT", 0, -18)
     ps:SetWidth(600)
     ps:SetJustifyH("LEFT")
@@ -1009,9 +1102,9 @@ local function buildOptions()
     for _, b in ipairs(AT.BEAMS) do
         local rb = CreateFrame("CheckButton", nil, light, "UIRadioButtonTemplate")
         rb:SetPoint("TOPLEFT", 18, ry)
-        local fs = S.Text(rb, "GameFontHighlight", b.name)
+        local fs = S.Text(rb, "GameFontHighlight", L[b.name])
         fs:SetPoint("LEFT", rb, "RIGHT", 6, 0)
-        local ds = S.Text(rb, "GameFontHighlightSmall", b.desc, S.GRAY)
+        local ds = S.Text(rb, "GameFontHighlightSmall", L[b.desc], S.GRAY)
         ds:SetPoint("TOPLEFT", fs, "BOTTOMLEFT", 0, -2)
         ds:SetWidth(240)
         ds:SetJustifyH("LEFT")
@@ -1036,8 +1129,8 @@ local function buildOptions()
         for _, rb in ipairs(radios) do rb:SetChecked(rb.key == style) end
         showPreview()
         local on = AT.FriendlyPlatesOn and AT.FriendlyPlatesOn()
-        plates:SetText(on and "Friendly nameplates are on: the light shows above drivers near you."
-            or "The light hangs on player nameplates, and friendly nameplates are off.")
+        plates:SetText(on and L["Friendly nameplates are on: the light shows above drivers near you."]
+            or L["The light hangs on player nameplates, and friendly nameplates are off."])
         platesBtn:SetShown(not on)
     end
     platesBtn:SetScript("OnClick", function() AT.TurnOnFriendlyPlates(); refreshLight() end)
@@ -1047,30 +1140,83 @@ local function buildOptions()
     local general = optionsPage("General", "General")
     -- the language: the game's by default; Polish players pick it here (WoW has no Polish client)
     do
-        local langBtn = S.Button(general, "", 260, 24)
+        -- a drop-down list: click the button, pick a language from the list
+        local langBtn = S.Button(general, "", 220, 24)
         langBtn:SetPoint("TOPLEFT", 20, general.y)
-        local langNote = S.Text(general, "GameFontHighlightSmall", "", S.GRAY)
-        langNote:SetPoint("LEFT", langBtn, "RIGHT", 10, 0)
-        local function langName()
-            local cur = AzerothTaxiDB and AzerothTaxiDB.lang or "auto"
-            for _, x in ipairs(AT.LANGUAGES) do if x.code == cur then return x.code == "auto" and L["Game language"] or x.name end end
-            return cur
+        local langNote = S.Text(general, "GameFontHighlightSmall", "", S.GOLD)
+        langNote:SetPoint("TOPLEFT", langBtn, "BOTTOMLEFT", 2, -6)
+        local reloadBtn = S.Button(general, L["Reload now"], 120, 22)
+        reloadBtn:SetPoint("LEFT", langNote, "RIGHT", 10, 0)
+        reloadBtn:SetScript("OnClick", function() ReloadUI() end)
+        reloadBtn:Hide()
+        local function langName(code)
+            code = code or "auto"
+            for _, x in ipairs(AT.LANGUAGES) do if x.code == code then return x.code == "auto" and L["Game language"] or x.name end end
+            return code
         end
-        local function sync() langBtn:SetText(L["Language"] .. ": " .. langName()) end
+        local function sync() langBtn:SetText(L["Language"] .. ": " .. langName(AzerothTaxiDB and AzerothTaxiDB.lang)) end
         langBtn:SetScript("OnShow", sync)
         sync()
-        langBtn:SetScript("OnClick", function()
-            local cur, i = AzerothTaxiDB.lang or "auto", 1
-            for n, x in ipairs(AT.LANGUAGES) do if x.code == cur then i = n end end
-            local nxt = AT.LANGUAGES[i % #AT.LANGUAGES + 1]
-            if nxt.code == "ruRU" and (GetLocale and GetLocale()) ~= "ruRU" then nxt = AT.LANGUAGES[(i + 1) % #AT.LANGUAGES + 1] end
-            AzerothTaxiDB.lang = nxt.code ~= "auto" and nxt.code or nil
-            AT.SetLanguage(AzerothTaxiDB.lang)
-            sync()
-            langNote:SetText(L["Type /reload to see every window in the new language."])
+        local ruOk = true   -- the game fonts of EU and US clients show Cyrillic too
+        local list = CreateFrame("Frame", nil, general, BackdropTemplateMixin and "BackdropTemplate" or nil)
+        list:SetPoint("TOPLEFT", langBtn, "BOTTOMLEFT", 0, -2)
+        list:SetFrameStrata("FULLSCREEN_DIALOG")
+        list:SetToplevel(true)
+        if list.SetBackdrop then
+            list:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+            list:SetBackdropColor(0.06, 0.05, 0.04, 0.97)
+            list:SetBackdropBorderColor(0.6, 0.5, 0.25, 1)
+        end
+        list:EnableMouse(true)
+        list:Hide()
+        local rows = {}
+        for i, x in ipairs(AT.LANGUAGES) do
+            local r = CreateFrame("Button", nil, list)
+            r:SetSize(218, 20)
+            r:SetPoint("TOPLEFT", 1, -1 - (i - 1) * 20)
+            r.hl = r:CreateTexture(nil, "HIGHLIGHT")
+            r.hl:SetAllPoints()
+            r.hl:SetColorTexture(1, 0.82, 0, 0.18)
+            r.fs = S.Text(r, "GameFontHighlight", "", S.TEXT)
+            r.fs:SetPoint("LEFT", 10, 0)
+            r.code = x.code
+            r:SetScript("OnClick", function()
+                list:Hide()
+                if x.code == "ruRU" and not ruOk then return end
+                local was = AzerothTaxiDB.lang or "auto"
+                AzerothTaxiDB.lang = x.code ~= "auto" and x.code or nil
+                AT.SetLanguage(AzerothTaxiDB.lang)
+                sync()
+                if (AzerothTaxiDB.lang or "auto") ~= was then
+                    langNote:SetText(L["Reload to see every window in the new language."])
+                    reloadBtn:SetText(L["Reload now"])
+                    reloadBtn:Show()
+                end
+            end)
+            r:SetScript("OnEnter", function(self)
+                if x.code == "ruRU" and not ruOk then
+                    S.TipOwner(self, "ANCHOR_RIGHT")
+                    S.TipTitle(x.name)
+                    GameTooltip:AddLine(L["Russian needs the Russian game client (its font)."], 0.8, 0.8, 0.8, true)
+                    GameTooltip:Show()
+                end
+            end)
+            r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            rows[i] = r
+        end
+        list:SetSize(220, #rows * 20 + 2)
+        list:SetScript("OnShow", function()
+            local cur = AzerothTaxiDB.lang or "auto"
+            for _, r in ipairs(rows) do
+                local mark = (r.code == cur) and "|cff59d959> |r" or "   "
+                r.fs:SetText(mark .. langName(r.code))
+                if r.code == "ruRU" and not ruOk then r.fs:SetTextColor(0.5, 0.5, 0.5) else r.fs:SetTextColor(1, 1, 1) end
+            end
         end)
-        langBtn:Tip(L["Language"], L["Click to switch. Polish has no WoW client of its own: pick it here. Russian needs the Russian game client (its font)."])
-        general.y = general.y - 40
+        general.outer:HookScript("OnHide", function() list:Hide() end)
+        langBtn:SetScript("OnClick", function() list:SetShown(not list:IsShown()) end)
+        langBtn:Tip(L["Language"], L["Pick a language from the list. Polish has no WoW client of its own: pick it here."])
+        general.y = general.y - 62
     end
     general:Check("Show the welcome screen at login", "hideWelcome", "On by default. The four roles, each time you log in.", nil, true)
     general:Check("Thank-you note at login", "thanksOff", "On by default. A small note at the top of the screen for a few seconds: the taxi network grows with every player who installs it.", nil, true)
@@ -1137,10 +1283,33 @@ local function buildOptions()
     local hint2 = S.Text(bug, "GameFontNormal", L["2. Your report - copy it (click, Ctrl+C) and e-mail it or post it on CurseForge:"], S.HEAD)
     hint2:SetPoint("TOPLEFT", 18, -276)
     local out, outBg = textBox(bug, -296, 150, true)
-    local url = S.Text(bug, "GameFontHighlightSmall", "E-mail: " .. string.char(98, 108, 97, 98, 117, 114) .. " [at] " .. string.reverse("pw") .. " [dot] " .. string.reverse("lp")
-        .. "    or    curseforge.com/wow/addons/azeroth-taxi (Comments)", S.GOLD)
+    local url = S.Text(bug, "GameFontHighlightSmall", L["E-mail:"] .. " " .. string.char(98, 108, 97, 98, 117, 114) .. " [at] " .. string.reverse("pw") .. " [dot] " .. string.reverse("lp")
+        .. "    " .. L["or"] .. "    curseforge.com/wow/addons/azeroth-taxi (" .. L["Comments"] .. ")", S.GOLD)
     url:SetPoint("TOPLEFT", outBg, "BOTTOMLEFT", 0, -6)
     hint2:Hide(); outBg:Hide(); url:Hide()
+    -- e-mail: WoW cannot open a mail program, so the button gives the address ready to copy (Ctrl+C)
+    local mailBtn = S.Button(bug, L["E-mail the author"], 170, 24)
+    mailBtn:SetPoint("TOPLEFT", 20, -470)
+    local mailBox = CreateFrame("EditBox", nil, bug, "InputBoxTemplate")
+    mailBox:SetSize(190, 22)
+    mailBox:SetPoint("LEFT", mailBtn, "RIGHT", 14, 0)
+    mailBox:SetAutoFocus(false)
+    local ADDR = string.char(98, 108, 97, 98, 117, 114) .. "@" .. string.reverse("pw") .. "." .. string.reverse("lp")
+    mailBox:SetScript("OnTextChanged", function(self, user) if user then self:SetText(ADDR); self:HighlightText() end end)
+    mailBox:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+    mailBox:SetScript("OnEscapePressed", mailBox.ClearFocus)
+    mailBox:Hide()
+    local mailHint = S.Text(bug, "GameFontHighlightSmall", L["Press Ctrl+C to copy the address, then paste it in your e-mail. Paste your report from above into the mail."], S.GOLD)
+    mailHint:SetPoint("TOPLEFT", mailBtn, "BOTTOMLEFT", 0, -8)
+    mailHint:SetWidth(540)
+    mailHint:SetJustifyH("LEFT")
+    mailHint:Hide()
+    mailBtn:SetScript("OnClick", function()
+        mailBox:Show(); mailHint:Show()
+        mailBox:SetText(ADDR); mailBox:SetFocus(); mailBox:HighlightText()
+        if bug.Fit then bug.Fit() end
+    end)
+    mailBtn:Tip(L["E-mail the author"], L["WoW cannot open your mail program. Click: the address is ready to copy with Ctrl+C."])
     sendBtn:SetScript("OnClick", function()
         local full, err = AT.SubmitReport(input:GetText(), withLog:GetChecked())
         if not full then status:SetText("|cffff8040" .. err .. "|r"); input:SetFocus(); return end
@@ -1148,14 +1317,14 @@ local function buildOptions()
         out.fixed = full
         out:SetText(full)
         hint2:Show(); outBg:Show(); url:Show()
-        status:SetText(AT.IsAuthor() and "|cff66ff44Saved to your inbox.|r"
-            or "|cff66ff44Sent.|r If the author is offline, it goes again at your next logins until he gets it.")
+        status:SetText(AT.IsAuthor() and ("|cff66ff44" .. L["Saved to your inbox."] .. "|r")
+            or ("|cff66ff44" .. L["Sent."] .. "|r " .. L["If the author is offline, it goes again at your next logins until he gets it."]))
     end)
     bug:HookScript("OnShow", function()
         local wait = 0
         for _, r in ipairs(AzerothTaxiDB.reports or {}) do if not r.got then wait = wait + 1 end end
         if status:GetText() == "" or status:GetText() == nil then
-            status:SetText(wait > 0 and (S.Hex(S.GRAY) .. wait .. " report(s) wait for the author to come online.|r") or "")
+            status:SetText(wait > 0 and (S.Hex(S.GRAY) .. AT.LF("%s report(s) wait for the author to come online.", wait) .. "|r") or "")
         end
     end)
 
@@ -1182,22 +1351,27 @@ local function buildOptions()
     for i, c in ipairs(list) do
         local k = S.Text(cmdPage, "GameFontNormal", c[1], S.GOLD)
         k:SetPoint("TOPLEFT", 18, -70 - (i - 1) * 22)
-        local d = S.Text(cmdPage, "GameFontHighlight", c[2], S.TEXT)
+        local d = S.Text(cmdPage, "GameFontHighlight", L[c[2]], S.TEXT)
         d:SetPoint("TOPLEFT", 170, -70 - (i - 1) * 22)
     end
 
+    -- sub-pages in order of use: General first, then the roles, the light, and the help pages last
+    local ORDER = { General = 1, Travel = 2, Helper = 3, ["Light above drivers"] = 4, Commands = 5, ["Report a bug"] = 6 }
+    local first = table.remove(optionPages, 1)
+    table.sort(optionPages, function(a, b) return (ORDER[a.name] or 99) < (ORDER[b.name] or 99) end)
+    table.insert(optionPages, 1, first)
     if Settings and Settings.RegisterCanvasLayoutCategory then
-        category = Settings.RegisterCanvasLayoutCategory(panel, panel.name)
+        category = Settings.RegisterCanvasLayoutCategory(panel.outer, L[panel.name])
         Settings.RegisterAddOnCategory(category)
         for i = 2, #optionPages do
             local pg = optionPages[i]
             if Settings.RegisterCanvasLayoutSubcategory then
-                local ok, sub = pcall(Settings.RegisterCanvasLayoutSubcategory, category, pg, pg.name)
+                local ok, sub = pcall(Settings.RegisterCanvasLayoutSubcategory, category, pg, L[pg.name])
                 if ok then pg.category = sub end
             end
         end
     elseif InterfaceOptions_AddCategory then
-        InterfaceOptions_AddCategory(panel)
+        InterfaceOptions_AddCategory(panel.outer)
         for i = 2, #optionPages do
             optionPages[i].parent = panel.name
             InterfaceOptions_AddCategory(optionPages[i])
@@ -1217,8 +1391,8 @@ function AT.OpenOptions(which)
         local id = target.GetID and target:GetID() or target.ID
         Settings.OpenToCategory(id)
     elseif InterfaceOptionsFrame_OpenToCategory then
-        InterfaceOptionsFrame_OpenToCategory(panel)
-        InterfaceOptionsFrame_OpenToCategory(panel)
+        InterfaceOptionsFrame_OpenToCategory(panel.outer)
+        InterfaceOptionsFrame_OpenToCategory(panel.outer)
     end
 end
 
@@ -1262,7 +1436,7 @@ local function showThanks()
         end)
     end
     toast.title:SetText(L["Thanks for riding with Azeroth Taxi!"])
-    toast.text:SetText(THANKS[math.random(#THANKS)])
+    toast.text:SetText(L[THANKS[math.random(#THANKS)]])
     toast.at = GetTime()
     toast:SetAlpha(1)
     toast:Show()
@@ -1275,6 +1449,7 @@ function AT.BuildUI()
     buildOptions()
     if AT.BuildMain then AT.Safe("BuildMain", AT.BuildMain) end
     if AT.BuildWelcome then AT.Safe("BuildWelcome", AT.BuildWelcome) end
+    AT.Safe("buildRatePopup", AT.BuildRatePopup)
     local busy = false
     AT.Refresh = function()
         if busy then return end
