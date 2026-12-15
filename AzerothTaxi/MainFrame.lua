@@ -446,6 +446,7 @@ end
 -- Travel: every stop in a table
 
 local ROW_H, ROWS = 38, 10
+local X_NAME = 84   -- where the name column starts in a row
 local travel = {}
 
 local BANDS = {
@@ -503,6 +504,41 @@ local function statusText(st)
     return GRAY .. "-|r", "none"
 end
 
+-- The Cozy Sleeping Bag quest stops (kind "quest"): "Step 2 of 5 - Westfall", in the order of the player's faction
+local function bagTitle(s)
+    return AT.LF("Step %s of %s - %s", AT.BagStep(s) or "?", AT.BAG_STEPS or 5, AT.ZoneName(s) or s.zone or "?")
+end
+-- "Cozy Sleeping Bag - step 5 of 5" (gold) and "Hillsbrad Foothills - level 14+" (grey)
+local function bagStepText(s)
+    return AT.LF("Cozy Sleeping Bag - step %s of %s", AT.BagStep(s) or "?", AT.BAG_STEPS or 5)
+end
+local function bagWhereText(s)
+    return AT.LF("%s - level %s+", AT.ZoneName(s) or s.zone or "?", s.min or 14)
+end
+-- the whole tooltip of a quest stop: place, step, zone and level, what to do, the taxi there (only when
+-- someone is), one line for the reader's role, and what a click does
+local function bagTip(s, hint)
+    S.TipTitle(L[s.name])
+    S.TipText(bagStepText(s), S.GOLD)
+    S.TipText(bagWhereText(s), S.GRAY)
+    if s.note then S.TipText(L[s.note], { 1, 1, 1 }) end
+    local st = AT.StopStatus(s.id)
+    local text, key = statusText(st)
+    if key ~= "none" or st.demand > 0 or st.helpers > 0 then
+        GameTooltip:AddLine(" ")
+        if key ~= "none" then S.TipRow(L["Taxi"], text, S.TEXT, key == "ready" and { 0.35, 0.9, 0.3 } or key == "partial" and S.GOLD or S.GRAY) end
+        if st.helpers > 0 and key ~= "none" then S.TipRow(L["Helpers here"], tostring(st.helpers), S.ROLE.helper) end
+        if st.demand > 0 then S.TipRow(L["Passengers waiting"], tostring(st.demand), { 1, 0.55, 0.15 }) end
+    end
+    GameTooltip:AddLine(" ")
+    if AT.IsWarlock and AT.IsWarlock() then
+        S.TipText(L["Popular stop: players run this quest across both continents. Host here to get passengers."], S.ROLE.warlock)
+    else
+        S.TipText(L["Skip the long run: click Summon me."], S.ROLE.passenger)
+    end
+    S.TipText(L[hint or "Click: details"], S.GRAY)
+end
+
 -- A custom stop's region: its continent and its zone
 local CONT_NAME = { [1414] = "Kalimdor", [1415] = "Eastern Kingdoms" }
 function travel.regionOf(stop)
@@ -524,18 +560,22 @@ local function buildTravelList()
     local function match(s)
         if search and search ~= "" then
             local hay = string.lower(s.name .. " " .. (s.zone or "") .. " " .. (s.note or ""))
+            if s.kind == "quest" then hay = hay .. " " .. string.lower(L[s.name] .. " " .. L[s.note or ""] .. " " .. L["Sleeping Bag quest"] .. " sleeping bag") end
             if not string.find(hay, search, 1, true) then return false end
         end
         if filter == "all" then return true end
         if filter == "custom" or string.find(filter, "^c[cz]:") then return false end   -- custom stops only: no fixed stops
         if filter == "city" then return s.kind == "city" end
+        if filter == "bg" then return false end
+        if filter == "quest" then return s.kind == "quest" end
         if filter == "raid" then return s.kind == "raid" end
         if filter == "dungeon" then return s.kind == "dungeon" end
         if filter == "mine" then return s.kind == "city" or (s.min and myLevel >= s.min - 3 and myLevel <= (s.max or 60) + 2) end
         for _, b in ipairs(BANDS) do if filter == b.key then return s.kind == "dungeon" and bandOf(s) == b end end
         return true
     end
-    local groups = { { key = "city", text = L["Capitals"], items = {} } }
+    local groups = { { key = "city", text = L["Capitals"], items = {} }, { key = "bg", text = L["Battlegrounds"], items = {} },
+                     { key = "quest", text = L["Sleeping Bag quest"], items = {} } }
     for _, b in ipairs(BANDS) do groups[#groups + 1] = { key = b.key, text = b.text, items = {} } end
     groups[#groups + 1] = { key = "raid", text = L["Raids"], items = {} }
     groups[#groups + 1] = { key = "custom", text = L["Custom stops"], items = {} }
@@ -543,8 +583,17 @@ local function buildTravelList()
     for _, g in ipairs(groups) do byKey[g.key] = g end
     for _, s in ipairs(AT.MyStops()) do
         if match(s) then
-            local g = s.kind == "city" and byKey.city or (s.kind == "raid" and byKey.raid) or byKey[bandOf(s).key]
+            local g = s.kind == "city" and byKey.city or (s.kind == "raid" and byKey.raid) or (s.kind == "quest" and byKey.quest)
+                or byKey[bandOf(s).key]
             g.items[#g.items + 1] = s
+        end
+    end
+    -- battlegrounds the player's level lets in: a player at a battlemaster queues him (no map pins)
+    if filter == "all" or filter == "bg" or filter == "mine" then
+        for _, b in ipairs(AT.Battlegrounds or {}) do
+            if myLevel >= b.min and (not search or search == "" or string.find(string.lower(b.name), search, 1, true)) then
+                byKey.bg.items[#byKey.bg.items + 1] = b
+            end
         end
     end
     for _, cs in pairs(AT.CustomStops) do
@@ -568,6 +617,7 @@ local function buildTravelList()
             if not collapsed[g.key] then
                 table.sort(g.items, function(a, b)
                     if g.key == "custom" then return (a.zone or "") .. a.name < (b.zone or "") .. b.name end
+                    if g.key == "quest" then return (AT.BagStep(a) or 0) < (AT.BagStep(b) or 0) end   -- Horde: the Barrens first
                     return (a.min or 0) < (b.min or 0)
                 end)
                 for _, s in ipairs(g.items) do list[#list + 1] = { stop = s } end
@@ -617,7 +667,7 @@ local function renderTravel()
             row.head:Show(); row.body:Hide()
             row.bg:SetColorTexture(0.16, 0.12, 0.06, 1)
             row.headText:SetText(item.text)
-            row.headCount:SetText(AT.LF(item.key == "city" and "%s cities" or (item.key == "raid" and "%s raids"
+            row.headCount:SetText(AT.LF(item.key == "city" and "%s cities" or (item.key == "bg" and "%s battlegrounds") or (item.key == "quest" and "%s steps") or (item.key == "raid" and "%s raids"
                 or (item.key == "custom" and "%s warlocks away from the stops" or "%s dungeons")), item.count))
             row.arrow:SetText(AzerothTaxiDB.collapsed[item.key] and "+" or "-")
         else
@@ -625,7 +675,31 @@ local function renderTravel()
             row.head:Hide(); row.body:Show()
             row.bg:SetColorTexture(unpack(((i + travel.offset) % 2 == 0) and S.ROW or S.ROW2))
             local s = item.stop
-            if s.soon then
+            -- a quest stop has two lines (the step, the place); every other row one
+            row.name:ClearAllPoints()
+            row.name:SetPoint("LEFT", X_NAME, s.kind == "quest" and 7 or 0)
+            row.sub:SetShown(s.kind == "quest")
+            if s.kind == "bg" then
+                -- a battleground: a queue ride
+                row.thumb:Hide(); row.art:Show()
+                AT.SetStopArt(row.art, s, true)
+                row.name:SetText(GOLD .. s.name .. "|r")
+                local br = AT.BgBracket(s.id, UnitLevel("player") or 0)
+                row.level:SetText(br or (s.min .. "+"))
+                row.level:SetTextColor(S.TEXT[1], S.TEXT[2], S.TEXT[3])
+                row.terr:Hide()
+                row.mapBtn:Hide()
+                row.zone:SetText(L["Battlemaster"])
+                row.status:SetText(GRAY .. L["queue ride"] .. "|r"); row.dot:SetStatus("none")
+                row.price:SetText(GRAY .. "-|r")
+                row.go:Show()
+                local mine = r and r.stop.id == s.id and AT.RideActive()
+                row.go:SetText(mine and L["Cancel"] or L["Queue me"])
+                row.go:SetStyle(mine and nil or "primary")
+                row.go:SetScript("OnClick", function()
+                    if mine then AT.CancelRide() else AT.StartRide(s.id) end
+                end)
+            elseif s.soon then
                 row.thumb:Hide(); row.art:Show()
                 row.art:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark"); row.art:SetTexCoord(0.08, 0.92, 0.3, 0.7)
                 row.name:SetText(GRAY .. s.name .. "|r")
@@ -644,7 +718,11 @@ local function renderTravel()
                 row.name:SetText(GOLD .. s.name .. "|r" .. (s.new and (" |cff40ff40" .. L["NEW"] .. "|r") or "")
                     .. (s.kind == "custom" and (" " .. S.Hex(s.role == "M" and S.ROLE.mage or S.ROLE.warlock) .. AT.LF("by %s", AT.Short(s.host)) .. "|r") or ""))
                 local lc = s.min and S.LevelColor(s.min) or S.TEXT
-                row.level:SetText(s.kind == "custom" and "" or (s.min and (s.min .. (s.max and s.max ~= s.min and ("-" .. s.max) or "")) or "-"))
+                row.level:SetText(s.kind == "custom" and "" or (s.min and (s.min .. (s.max and s.max ~= s.min and ("-" .. s.max) or (s.kind == "quest" and "+" or ""))) or "-"))
+                if s.kind == "quest" then
+                    row.name:SetText(S.Hex(S.QUEST) .. bagTitle(s) .. "|r")
+                    row.sub:SetText(L[s.name])
+                end
                 row.mapBtn:SetShown(s.kind == "custom")
                 row.level:SetTextColor(lc[1], lc[2], lc[3])
                 row.terr:Show(); S.SetTerritory(row.terr, s.territory)
@@ -711,11 +789,16 @@ function travel.paintSide()
         rows[#rows + 1] = { key = key, text = text, indent = indent or 0, count = count, group = (nkids or 0) > 1 and group or nil }
     end
     local stops = AT.MyStops()
-    local nCity, nRaid, nDung = 0, 0, 0
+    local nCity, nRaid, nDung, nQuest = 0, 0, 0, 0
     for _, st in ipairs(stops) do
-        if st.kind == "city" then nCity = nCity + 1 elseif st.kind == "raid" then nRaid = nRaid + 1 elseif st.kind == "dungeon" then nDung = nDung + 1 end
+        if st.kind == "city" then nCity = nCity + 1 elseif st.kind == "raid" then nRaid = nRaid + 1 elseif st.kind == "dungeon" then nDung = nDung + 1
+        elseif st.kind == "quest" then nQuest = nQuest + 1 end
     end
+    local nBg, lvl = 0, UnitLevel("player") or 0
+    for _, b in ipairs(AT.Battlegrounds or {}) do if lvl >= b.min then nBg = nBg + 1 end end
     add("all", L["All"]); add("mine", L["For my level"]); add("city", L["Capitals"], 0, nCity)
+    if nBg > 0 then add("bg", L["Battlegrounds"], 0, nBg) end
+    if nQuest > 0 then add("quest", L["Sleeping Bag quest"], 0, nQuest) end
     add("dungeon", L["Dungeons"], 0, nDung, "dungeon", #BANDS)
     if open.dungeon then
         for _, b in ipairs(BANDS) do
@@ -850,7 +933,7 @@ local function buildTravel()
     local cbg = cols:CreateTexture(nil, "BACKGROUND")
     cbg:SetAllPoints()
     cbg:SetColorTexture(0.13, 0.10, 0.06, 1)
-    local X = { name = 84, level = 258, terr = 314, zone = 348, taxi = 462, price = 556, go = 600 }
+    local X = { name = X_NAME, level = 258, terr = 314, zone = 348, taxi = 462, price = 556, go = 600 }
     local function head(text, x)
         local fs = S.Text(cols, "GameFontNormalSmall", text, S.HEAD)
         fs:SetPoint("LEFT", x, 0)
@@ -905,6 +988,12 @@ local function buildTravel()
         row.name:SetWidth(172)
         row.name:SetJustifyH("LEFT")
         row.name:SetWordWrap(false)
+        row.sub = S.Text(row.body, "GameFontHighlightSmall", "", S.GRAY)
+        row.sub:SetPoint("LEFT", X.name, -8)
+        row.sub:SetWidth(172)
+        row.sub:SetJustifyH("LEFT")
+        row.sub:SetWordWrap(false)
+        row.sub:Hide()
         row.level = S.Text(row.body, "GameFontHighlight")
         row.level:SetPoint("LEFT", X.level, 0)
         -- custom stops have no level: a map button there instead
@@ -952,7 +1041,7 @@ local function buildTravel()
             if item.header then
                 AzerothTaxiDB.collapsed[item.key] = not AzerothTaxiDB.collapsed[item.key]
                 renderTravel()
-            elseif item.stop and not item.stop.soon then
+            elseif item.stop and not item.stop.soon and item.stop.kind ~= "bg" then
                 travel.selected = item.stop.id
                 AT.ShowStopOnMap(item.stop.id)
             end
@@ -961,8 +1050,20 @@ local function buildTravel()
             local s = self.item and self.item.stop
             if not s then return end
             S.TipOwner(self, "ANCHOR_RIGHT")
+            if s.kind == "quest" then
+                bagTip(s, "Click the row: show it on the map.")
+                GameTooltip:Show()
+                return
+            end
             S.TipTitle(s.name)
             if s.note then GameTooltip:AddLine(s.note, 1, 1, 1, true) end
+            if s.kind == "bg" then
+                GameTooltip:AddLine(AT.LF("From level %s. Your bracket: %s.", s.min, AT.BgBracket(s.id, UnitLevel("player") or 0) or "-"), 0.8, 0.8, 0.8)
+                GameTooltip:AddLine(L["Far from a battlemaster? Click Queue me: a player standing at one (same level bracket) invites you, queues you both with Join as Group and leaves the group. You stay in the queue and pay him by mail."], 1, 1, 1, true)
+                GameTooltip:AddLine(L["At a battlemaster yourself? Options > Queue driver: queue others for a tip."], 0.6, 0.6, 0.6, true)
+                GameTooltip:Show()
+                return
+            end
             if s.kind == "custom" then
                 GameTooltip:AddLine(AT.LF("Custom stop of %s: a warlock hosting away from the usual stops.", s.host or "?"), 0.7, 0.45, 1, true)
             end
@@ -1119,6 +1220,21 @@ local function cursorInHolder()
     return x / scale - left, top - y / scale
 end
 
+-- a stop by id for the map: a battleground is its entrance pin (the plain table has no place)
+local function mapStop(id)
+    if id and AT.BgById and AT.BgById[id] then return AT.BgPin(AT.BgById[id]) end
+    return id and AT.GetStop(id)
+end
+
+-- the battleground's tooltip lines (map pin)
+local function bgTip(s)
+    local br = AT.BgBracket(s.id, UnitLevel("player") or 0)
+    S.TipText(AT.LF("Battleground - from level %s. Your bracket: %s.", s.min, br or "-"), br and S.TEXT or { 1, 0.35, 0.3 })
+    if s.note then S.TipText(L[s.note], S.GRAY) end
+    S.TipText(L["Far from a battlemaster? Click Queue me: a player standing at one (same level bracket) invites you, queues you both with Join as Group and leaves the group. You stay in the queue and pay him by mail."])
+    if not br then S.TipText(AT.LF("You need level %s to queue.", s.min), { 1, 0.35, 0.3 }) end
+end
+
 local function pinFor(i)
     local pin = mapUI.pins[i]
     if pin then return pin end
@@ -1140,6 +1256,17 @@ local function pinFor(i)
     pin.hringAnim = S.Pulse(pin.hring, 0.1, 0.6)
     pin.dot = S.Dot(pin, 14, "ARTWORK")
     pin.dot:SetPoint("CENTER")
+    -- a battleground: the game's own icon of it in a dark frame instead of a dot
+    pin.iconEdge = pin:CreateTexture(nil, "ARTWORK", nil, 1)
+    pin.iconEdge:SetTexture(S.DOT)
+    pin.iconEdge:SetVertexColor(0, 0, 0, 0.9)
+    pin.icon = pin:CreateTexture(nil, "ARTWORK", nil, 2)
+    pin.icon:SetPoint("CENTER")
+    pin.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    S.RoundMask(pin, pin.icon)
+    pin.iconEdge:SetPoint("TOPLEFT", pin.icon, "TOPLEFT", -1.5, 1.5)
+    pin.iconEdge:SetPoint("BOTTOMRIGHT", pin.icon, "BOTTOMRIGHT", 1.5, -1.5)
+    pin.icon:Hide(); pin.iconEdge:Hide()
     pin.sel = pin:CreateTexture(nil, "OVERLAY")
     pin.sel:SetSize(26, 26)
     pin.sel:SetPoint("CENTER")
@@ -1154,13 +1281,27 @@ local function pinFor(i)
     pin.label:SetShadowOffset(1, -1)
     pin:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     pin:SetScript("OnClick", function(self, button)
-        if button == "RightButton" then whisperTo(whisperTarget(AT.StopStatus(self.stop.id))); return end
+        if button == "RightButton" then if self.stop.kind ~= "bg" then whisperTo(whisperTarget(AT.StopStatus(self.stop.id))) end; return end
         mapUI.selected = self.stop.id; AT.Refresh()
     end)
     pin:SetScript("OnDoubleClick", function(self) AT.MarkClick(); AT.StartRide(self.stop.id) end)
     pin:SetScript("OnEnter", function(self)
         local s, st = self.stop, AT.StopStatus(self.stop.id)
         S.TipOwner(self, "ANCHOR_RIGHT")
+        if s.kind == "bg" then
+            S.TipTitle(s.name, AT.LF("Entrance: %s", AT.ZoneName(s) or s.zone or "?"))
+            bgTip(s)
+            GameTooltip:AddLine(" ")
+            S.TipHint(L["Click: details"])
+            if AT.BgBracket(s.id, UnitLevel("player") or 0) then S.TipHint(L["Double-click: queue me"]) end
+            GameTooltip:Show()
+            return
+        end
+        if s.kind == "quest" then
+            bagTip(s)
+            GameTooltip:Show()
+            return
+        end
         local sub = s.zone or ""
         if s.min then sub = sub .. (sub ~= "" and "  -  " or "") .. AT.LF("Level %s", s.min .. (s.max and s.max ~= s.min and ("-" .. s.max) or "")) end
         S.TipTitle(s.name, sub)
@@ -1192,10 +1333,21 @@ local function pinFor(i)
     return pin
 end
 
+-- what the map shows: the stops (Sleeping Bag quest stops unless switched off), custom stops, and the
+-- battlegrounds' entrances (unless switched off) - those are only pins, a ride there is a queue ride
 local function mapStops()
     local list = {}
-    for _, s in ipairs(AT.MyStops()) do list[#list + 1] = s end
+    local bagOn = AT.BagStopsShown()
+    for _, s in ipairs(AT.MyStops()) do
+        if s.kind ~= "quest" or bagOn then list[#list + 1] = s end
+    end
     for _, cs in pairs(AT.CustomStops) do list[#list + 1] = cs end
+    if AT.BgPinsShown() then
+        for _, b in ipairs(AT.Battlegrounds or {}) do
+            local pin = AT.BgPin(b)
+            if pin then list[#list + 1] = pin end
+        end
+    end
     return list
 end
 
@@ -1376,6 +1528,8 @@ local function renderMap()
                 local _, key = statusText(st)
                 local busy = key ~= "none"
                 local size = (s.kind == "city" or busy or s.kind == "custom") and 14 or (z >= 1.8 and 12 or 10)
+                if s.kind == "quest" then size = busy and 10 or (z >= 1.8 and 8 or 7)   -- a small dot, not the big one
+                elseif s.kind == "bg" then size = z >= 1.8 and 18 or 15 end
                 items[#items + 1] = { s = s, st = st, key = key, busy = busy, size = size, px = x * cw, py = y * ch }
             end
         end
@@ -1423,8 +1577,22 @@ local function renderMap()
         pin:SetPoint("CENTER", mapUI.canvas, "TOPLEFT", it.dx, -it.dy)
         pin.dot:SetStatus(key)
         pin:SetSize(it.size + 2, it.size + 2)
+        -- small dots (quest stops) still take a click: the hit area is at least 18 px
+        local pad = math.max(0, (18 - (it.size + 2)) / 2)
+        pin:SetHitRectInsets(-pad, -pad, -pad, -pad)
         pin.dot:SetSize(it.size, it.size)
         if s.kind == "custom" then pin.dot:SetStatus(it.busy and key or "partial") end
+        if s.kind == "quest" and not it.busy then pin.dot:SetStatus("quest") end
+        local isBg = s.kind == "bg"
+        pin.dot:SetShown(not isBg); pin.dot.edge:SetShown(not isBg)
+        pin.icon:SetShown(isBg); pin.iconEdge:SetShown(isBg)
+        if isBg then
+            pin.icon:SetTexture(s.icon or "Interface\\Icons\\INV_BannerPVP_02")
+            pin.icon:SetSize(it.size, it.size)
+            local ok = AT.BgBracket(s.id, UnitLevel("player") or 0) ~= nil
+            pin.icon:SetDesaturated(not ok)
+            pin.icon:SetAlpha(ok and 1 or 0.6)
+        end
         -- demand: orange, darker orange, red - and a bigger ring - as it grows against the rest of the network
         local heat = AT.DemandHeat and AT.DemandHeat(s.id) or 0
         if heat == 0 and st.demand > 0 then heat = 1 end
@@ -1445,7 +1613,7 @@ local function renderMap()
             pin.lead:Hide()
         end
         local label = ""
-        if s.kind == "city" or mapUI.selected == s.id or z >= 2.4 then label = s.name end
+        if s.kind == "city" or mapUI.selected == s.id or z >= 2.4 then label = s.kind == "quest" and L[s.name] or s.name end
         pin.label:SetText(label)
         pin:Show()
         -- in the window now?
@@ -1484,6 +1652,7 @@ local function renderMap()
     if mapUI.nextCont then mapUI.nextCont:SetShown(cont == 1414) end
     if mapUI.prevCont then mapUI.prevCont:SetShown(cont == 1415) end
     mapUI.zoomText:SetText(string.format("%d%%", math.floor(z * 100 + 0.5)))
+    for _, b in ipairs(mapUI.legendToggles or {}) do b.paint() end
 
     -- the list of what is in view: taxis first, then cities, then by level
     local rank = { ready = 0, partial = 1, mage = 2, helpers = 3, none = 4 }
@@ -1507,24 +1676,60 @@ local function renderMap()
         row:SetShown(it and true or false)
         if it then
             row.stop = it.s
-            row.dot:SetStatus(it.s.kind == "custom" and not it.busy and "partial" or it.key)
-            row.name:SetText((mapUI.selected == it.s.id and WHITE or GOLD) .. it.s.name .. "|r")
+            row.dot:SetStatus(it.s.kind == "custom" and not it.busy and "partial" or (it.s.kind == "quest" and not it.busy and "quest") or it.key)
+            row.name:SetText((mapUI.selected == it.s.id and WHITE or GOLD) .. (it.s.kind == "quest" and L[it.s.name] or it.s.name) .. "|r")
             local stt = statusText(it.st)
+            if it.s.kind == "bg" then
+                row.info:SetText(it.s.min .. "+  " .. GRAY .. L["Battleground"] .. "|r")
+            elseif it.s.kind == "quest" then
+                row.info:SetText(it.s.min .. "+  " .. (it.key ~= "none" and stt or (S.Hex(S.QUEST) .. bagTitle(it.s) .. "|r")))
+            else
             row.info:SetText((it.s.min and (it.s.min .. "-" .. (it.s.max or it.s.min) .. "  ") or "") .. (it.key ~= "none" and stt or (GRAY .. (it.s.zone or "") .. "|r")))
+            end
             row.sel:SetShown(mapUI.selected == it.s.id)
         end
     end
 
     -- the selected stop
-    local s = mapUI.selected and AT.GetStop(mapUI.selected)
+    local s = mapStop(mapUI.selected)
     local d = mapUI.detail
-    if s then
+    if s and s.kind == "bg" then
+        -- a battleground's entrance: a queue ride, like the list's Queue me
         d.empty:Hide(); d.body:Show()
+        d.thumb:Hide(); d.art:Show()
+        AT.SetStopArt(d.art, s, true)
+        local fac = UnitFactionGroup and UnitFactionGroup("player")
+        if fac == "Horde" or fac == "Alliance" then
+            d.emblem:SetTexture("Interface\\TargetingFrame\\UI-PVP-" .. fac)
+            d.emblem:SetTexCoord(0, 0.625, 0, 0.625)
+            d.emblem:Show()
+        else d.emblem:Hide() end
+        d.name:SetText(s.name)
+        d.info:SetText(AT.LF("Battleground - from level %s", s.min) .. " - " .. (AT.ZoneName(s) or s.zone or ""))
+        local br = AT.BgBracket(s.id, UnitLevel("player") or 0)
+        local lines = { br and AT.LF("Your bracket: %s", br) or ("|cffff5a4d" .. AT.LF("You need level %s to queue.", s.min) .. "|r") }
+        if s.note then lines[#lines + 1] = GRAY .. L[s.note] .. "|r" end
+        lines[#lines + 1] = L["A player at a battlemaster invites you and queues you both with Join as Group. You pay him a small tip by mail."]
+        d.hosts:SetText(table.concat(lines, "\n"))
+        d.invite:Hide(); d.pin:Hide()
+        for _, b in ipairs(d.portalBtns) do b:Hide() end
+        d.go:ClearAllPoints(); d.go:SetWidth(196); d.go:SetPoint("BOTTOM", 0, 6)
+        d:SetHeight(220)
+        local r = AT.ride
+        local mine = r and r.stop and r.stop.id == s.id and AT.RideActive() and true or false
+        d.go:SetText(mine and L["Cancel"] or L["Queue me"])
+        d.go:SetEnabled(mine or br ~= nil)
+        d.go:SetScript("OnClick", function() if mine then AT.CancelRide() else AT.StartRide(s.id) end end)
+        d.go:Show()
+    elseif s then
+        d.empty:Hide(); d.body:Show()
+        d.go:SetEnabled(true)
+        d.emblem:Hide()
         local drawn = s.kind == "city" and d.thumb:SetMap(s.map, 1.4)
         d.thumb:SetShown(drawn and true or false)
         d.art:SetShown(not drawn)
         if not drawn then AT.SetStopArt(d.art, s, true) end
-        d.name:SetText(s.name)
+        d.name:SetText(s.kind == "quest" and L[s.name] or s.name)
         local custom = s.kind == "custom"
         -- the invitation is an extra: a small button on the bottom line, the main button above it
         local cands = (s.kind == "city" and AT.InviteCandidates) and AT.InviteCandidates(s.name) or {}
@@ -1548,9 +1753,16 @@ local function renderMap()
         d:SetHeight(220 + up)
         if custom then
             d.info:SetText(S.Hex(S.ROLE.warlock) .. L["Custom stop"] .. "|r - " .. coordText(s))
+        elseif s.kind == "quest" then
+            d.info:SetText(GOLD .. bagStepText(s) .. "|r")
         else d.info:SetText((s.min and (AT.LF("Level %s", s.min .. (s.max and s.max ~= s.min and ("-" .. s.max) or "")) .. " - ") or "") .. (s.zone or "")) end
         local st = AT.StopStatus(s.id)
         local lines = { AT.LF("Taxi: %s", (statusText(st))) }
+        if s.kind == "quest" then
+            -- the place: zone and level, then what to do there, then the taxi
+            table.insert(lines, 1, GRAY .. bagWhereText(s) .. "|r")
+            if s.note then table.insert(lines, 2, WHITE .. L[s.note] .. "|r") end
+        end
         if custom then
             -- whose stop it is, how far, how fresh
             local yd = AT.DistanceTo and AT.DistanceTo(s)
@@ -1603,7 +1815,7 @@ local function renderMap()
         local fl = not custom and AT.FlightEstimate and AT.FlightEstimate(s)
         if fl then lines[#lines + 1] = GRAY .. AT.LF("By flight path: about %s - by taxi: a minute or two.", (AT.MinutesText(fl):gsub("~", ""))) .. "|r" end
         d.hosts:SetText(table.concat(lines, "\n"))
-        d.go:SetText(taxiKnown and (s.kind == "city" and L["Take me"] or L["Summon me"])
+        d.go:SetText((taxiKnown or s.kind == "quest") and (s.kind == "city" and L["Take me"] or L["Summon me"])
             or ((st.mages > 0 and s.kind ~= "city") and L["Find a warlock"] or L["Search for a taxi"]))
         d.go:SetScript("OnClick", function() AT.StartRide(s.id) end)
         -- a mage near me at this stop: buttons for his portals (to my side's capitals), instead of "come here"
@@ -1629,7 +1841,7 @@ local function renderMap()
 end
 
 function AT.ShowStopOnMap(stopId)
-    local s = AT.GetStop(stopId)
+    local s = mapStop(stopId)
     if not s then return end
     mapUI.selected = stopId
     AzerothTaxiDB.travelView = "map"   -- otherwise ShowTab("map") goes back to the list view
@@ -1885,7 +2097,7 @@ local function buildMap()
 
     -- the legend, on the map in a frame
     local lg = CreateFrame("Frame", nil, holder)
-    lg:SetSize(222, 153)
+    lg:SetSize(222, 187)
     lg:SetPoint("BOTTOMLEFT", 8, 8)
     lg:SetFrameLevel(mapUI.canvas:GetFrameLevel() + 20)
     local lbg = lg:CreateTexture(nil, "BACKGROUND")
@@ -1931,6 +2143,65 @@ local function buildMap()
         if e[1] == "demand" then fs:ClearAllPoints(); fs:SetPoint("LEFT", lg, "TOPLEFT", 30, ly - 5.5) end
         ly = ly - 17
     end
+    -- rows that are also switches: a click shows or hides those pins on the map (saved; Options > General too)
+    mapUI.legendToggles = {}
+    local function toggleRow(key, text, tipTitle, tipText, makeMark)
+        local b = CreateFrame("Button", nil, lg)
+        b:SetPoint("TOPLEFT", 4, ly + 2.5)
+        b:SetSize(214, 16)
+        local hl = b:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints()
+        hl:SetColorTexture(1, 0.82, 0.2, 0.12)
+        makeMark(b)
+        local fs = S.Text(b, "GameFontHighlightSmall", L[text], S.TEXT)
+        fs:SetPoint("LEFT", 26, 0)
+        local state = S.Text(b, "GameFontDisableSmall", "", S.GRAY)
+        state:SetPoint("RIGHT", -4, 0)
+        function b.paint()
+            local off = AzerothTaxiDB and AzerothTaxiDB[key] and true or false
+            b:SetAlpha(off and 0.45 or 1)
+            state:SetText(off and L["hidden"] or "")
+        end
+        b:SetScript("OnClick", function()
+            AzerothTaxiDB[key] = not AzerothTaxiDB[key]
+            b.paint()
+            AT.Refresh()
+        end)
+        b:SetScript("OnEnter", function(self)
+            S.TipOwner(self, "ANCHOR_RIGHT")
+            S.TipTitle(L[tipTitle])
+            S.TipText(L[tipText])
+            GameTooltip:AddLine(" ")
+            S.TipHint(AzerothTaxiDB[key] and L["Click: show them on the map"] or L["Click: hide them on the map"])
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", GameTooltip_Hide)
+        b.paint()
+        mapUI.legendToggles[#mapUI.legendToggles + 1] = b
+        ly = ly - 17
+    end
+    toggleRow("bagStopsOff", "Sleeping Bag quest", "Cozy Sleeping Bag quest",
+        "Five places of the quest chain (level 14+), on both continents. Warlocks can host there like at a dungeon.",
+        function(b)
+            local dot = S.Dot(b, 7)
+            dot:SetPoint("LEFT", 10, 0)
+            dot:SetStatus("quest")
+        end)
+    toggleRow("bgPinsOff", "Battlegrounds", "Battlegrounds",
+        "The entrances of your side. A player at a battlemaster queues you with Join as Group: click the pin, then Queue me.",
+        function(b)
+            local edge = b:CreateTexture(nil, "ARTWORK", nil, 1)
+            edge:SetTexture(S.DOT)
+            edge:SetVertexColor(0, 0, 0, 0.9)
+            edge:SetSize(14, 14)
+            edge:SetPoint("LEFT", 6.5, 0)
+            local t = b:CreateTexture(nil, "ARTWORK", nil, 2)
+            t:SetSize(12, 12)
+            t:SetPoint("CENTER", edge, "CENTER")
+            t:SetTexture("Interface\\Icons\\INV_Misc_Rune_07")
+            t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            S.RoundMask(b, t)
+        end)
     local hint = S.Text(holder, "GameFontDisableSmall", L["Wheel: zoom   Drag: move"])
     hint:SetPoint("BOTTOMRIGHT", -10, 8)
 
@@ -1952,6 +2223,11 @@ local function buildMap()
     d.art:SetPoint("TOPLEFT", 8, -8)
     d.art:SetPoint("TOPRIGHT", -8, -8)
     d.art:SetHeight(64)
+    -- a battleground: the faction emblem over its art, like the game's "battleground is ready" window
+    d.emblem = d.body:CreateTexture(nil, "OVERLAY")
+    d.emblem:SetSize(34, 34)
+    d.emblem:SetPoint("TOPRIGHT", d.art, "TOPRIGHT", 2, 2)
+    d.emblem:Hide()
     d.thumb = S.MapThumb(d.body, 210, 64)
     d.thumb:SetPoint("TOPLEFT", 8, -8)
     d.name = S.Text(d.body, "GameFontNormal", "", S.GOLD)
@@ -2048,7 +2324,7 @@ local function buildMap()
         row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         row:SetScript("OnClick", function(self, button)
             if not self.stop then return end
-            if button == "RightButton" then whisperTo(whisperTarget(AT.StopStatus(self.stop.id))); return end
+            if button == "RightButton" then if self.stop.kind ~= "bg" then whisperTo(whisperTarget(AT.StopStatus(self.stop.id))) end; return end
             mapUI.selected = self.stop.id; AT.Refresh()
         end)
         row:SetScript("OnDoubleClick", function(self) AT.MarkClick(); if self.stop then AT.StartRide(self.stop.id) end end)
@@ -2216,6 +2492,11 @@ local function buildTaxi()
         GameTooltip:Show()
     end)
     taxi.findHelpers:SetScript("OnClick", function() AT.CallHelpers(true) end)
+    -- an extra for players without the addon: one whisper to one player per click (Find helpers stays as it is)
+    taxi.askNearby = S.Button(host, L["Ask a player nearby"], 150, 28)
+    taxi.askNearby:SetPoint("LEFT", taxi.findHelpers, "RIGHT", 8, 0)
+    taxi.askNearby:SetScript("OnClick", function() AT.AskNearby() end)
+    taxi.askNearby:Tip(L["Ask a player nearby"], L["For players without Azeroth Taxi. Each click whispers one friendly player near you (or in your zone) once, offering a share of the fare. Find helpers still asks everyone with the addon."])
     taxi.go = S.Button(host, L["Start hosting"], 200, 34, "primary")
     taxi.go:SetPoint("BOTTOMRIGHT", -16, 26)
     taxi.go:SetScript("OnClick", function() AT.SetTaxi(not AzerothTaxiDB.taxiOn) end)
@@ -2363,6 +2644,7 @@ local function renderTaxi()
         taxi.noReagent:Show()
         taxi.noReagent:SetChecked(db.noReagent and true or false)
         taxi.findHelpers:Hide()
+        taxi.askNearby:Hide()
     else
         local shard, lock, helper = AT.SplitSummon(AT.MyPrice())
         taxi.price:SetText(AT.Money(AT.MyPrice(), "0"))
@@ -2370,6 +2652,8 @@ local function renderTaxi()
         taxi.noReagent:Hide()
         taxi.findHelpers:Show()
         taxi.findHelpers:SetEnabled(AT.HelperCount() < C.HELPERS)
+        taxi.askNearby:Show()
+        taxi.askNearby:SetEnabled(AT.AskNearbyAvailable and AT.AskNearbyAvailable() or false)
     end
 
     -- suggested price
@@ -3465,6 +3749,7 @@ local OUT = "|TInterface\\Buttons\\UI-SpellbookIcon-PrevPage-Up:16:16|t"   -- mo
 local I_SUMMON = ico("Interface\\AddOns\\AzerothTaxi\\Media\\host_warlock")
 local I_PORTAL = ico("Interface\\AddOns\\AzerothTaxi\\Media\\host_mage")
 local I_HELP = ico("Interface\\AddOns\\AzerothTaxi\\Media\\tab_help")
+local I_QUEUE = ico("Interface\\Icons\\INV_BannerPVP_02")
 
 local function renderHistory(since)
     local hostView = AT.HostKind() ~= nil or #AzerothTaxiDB.rides > 0
@@ -3475,13 +3760,15 @@ local function renderHistory(since)
     local kind = earn.kind
     if kind == "all" or kind == "given" then
         for _, r in ipairs(db.rides) do
-            if r.t >= since then list[#list + 1] = { t = r.t, type = IN .. (r.kind == "portal" and (I_PORTAL .. S.Hex(S.ROLE.mage) .. L["portal"] .. "|r") or (I_SUMMON .. S.Hex(S.ROLE.warlock) .. L["summon"] .. "|r")), who = r.passenger, from = r.from, to = stopName(r.stop),
+            if r.t >= since then list[#list + 1] = { t = r.t, type = IN .. (r.kind == "portal" and (I_PORTAL .. S.Hex(S.ROLE.mage) .. L["portal"] .. "|r")
+                or (r.kind == "queue" and (I_QUEUE .. GOLD .. L["queue"] .. "|r")) or (I_SUMMON .. S.Hex(S.ROLE.warlock) .. L["summon"] .. "|r")), who = r.passenger, from = r.from, to = stopName(r.stop),
                 fare = r.fare, yours = r.lock, helpers = (r.helper or 0) * (r.helpers or 0), wait = r.wait } end
         end
     end
     if kind == "all" or kind == "taken" then
         for _, r in ipairs(db.trips) do
-            if r.t >= since then list[#list + 1] = { t = r.t, type = OUT .. (r.kind == "portal" and I_PORTAL or I_SUMMON) .. GOLD .. (r.kind == "portal" and L["took portal"] or L["took summon"]) .. "|r", who = r.driver, from = r.from, to = stopName(r.stop),
+            if r.t >= since then list[#list + 1] = { t = r.t, type = OUT .. (r.kind == "portal" and I_PORTAL or (r.kind == "queue" and I_QUEUE or I_SUMMON)) .. GOLD
+                .. (r.kind == "portal" and L["took portal"] or (r.kind == "queue" and L["took queue"] or L["took summon"])) .. "|r", who = r.driver, from = r.from, to = stopName(r.stop),
                 fare = r.fare, wait = r.wait } end
         end
     end

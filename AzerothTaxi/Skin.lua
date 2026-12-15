@@ -31,6 +31,8 @@ S.ROLE = {
 }
 S.ROLE.traveller = S.ROLE.passenger
 S.ROLE.warlockDim = { 0.48, 0.31, 0.72 }   -- a warlock still gathering helpers
+-- Quest stops (the Cozy Sleeping Bag chain): warm amber - not orange, orange is for travellers
+S.QUEST = { 1.00, 0.80, 0.30 }   -- #ffcc4d
 
 -- Map and table status colours: the role's colour (bright = ready, dim = not yet)
 S.STATUS = {
@@ -41,6 +43,7 @@ S.STATUS = {
     demand  = S.ROLE.passenger,    -- travellers waiting
     mage    = S.ROLE.mage,         -- a mage opens portals from here
     live    = S.ROLE.fel,          -- on / connected
+    quest   = S.QUEST,             -- a quest stop with nobody known there
 }
 
 S.DOT = "Interface\\CharacterFrame\\TempPortraitAlphaMask"   -- a clean white disc, tinted per status
@@ -277,6 +280,19 @@ function S.Dot(parent, size, layer)
         self:SetVertexColor(c[1], c[2], c[3])
     end
     return t
+end
+
+-- A round cut of a square texture (an icon in a ring): a mask where the client has them, else a
+-- tighter crop so the corners show less
+function S.RoundMask(parent, tex)
+    local ok = pcall(function()
+        local m = parent:CreateMaskTexture()
+        m:SetTexture(S.DOT, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        m:SetAllPoints(tex)
+        tex:AddMaskTexture(m)
+    end)
+    if not ok then tex:SetTexCoord(0.15, 0.85, 0.15, 0.85) end
+    return ok
 end
 
 -- A slow pulse (alpha and size) on a region, for "look here"

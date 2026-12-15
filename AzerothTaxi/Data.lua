@@ -11,6 +11,7 @@
 local ADDON, AT = ...
 
 local ICON = "Interface\\Icons\\"
+local LOADSCREEN = "Interface\\Glues\\LoadingScreens\\"   -- the game's loading screens by path (battlegrounds)
 
 AT.Stops = {
     -- Capitals
@@ -88,13 +89,104 @@ AT.Stops = {
     -- Raids
     { id = "ony", name = "Onyxia's Lair", kind = "raid", min = 60, max = 60, map = 1445, x = 0.526, y = 0.768,
       zone = "Dustwallow Marsh", territory = "Contested", art = 131863, note = "40 players, opens 9 December 2026" },
+
+    -- The Cozy Sleeping Bag quest chain (level 14+, reward item 211527): five places across both continents.
+    -- Alliance and Horde do the first two in reverse order: stepA / stepH = the step for each side.
+    -- note = what to click there (translated where it is shown). Mages do not portal here: warlock summons only.
+    -- Source: Wowhead's Forever guide "Cozy Sleeping Bag: Quests, Locations and Rewards".
+    { id = "bag_wf", name = "Alexston Farmstead", kind = "quest", min = 14, map = 1436, x = 0.370, y = 0.500,
+      zone = "Westfall", territory = "Contested", icon = ICON .. "INV_Misc_Bag_EnchantedRunecloth", stepA = 1, stepH = 2,
+      note = "Search the Burned-Out Remains." },
+    { id = "bag_bar", name = "Burnt tower south of Camp Taurajo", kind = "quest", min = 14, map = 1413, x = 0.467, y = 0.743,
+      zone = "The Barrens", territory = "Contested", icon = ICON .. "INV_Misc_Bag_EnchantedRunecloth", stepA = 2, stepH = 1,
+      note = "Search the Burned-Out Remains in the tower." },
+    { id = "bag_stm", name = "Abandoned camp", kind = "quest", min = 14, map = 1442, x = 0.406, y = 0.524,
+      zone = "Stonetalon Mountains", territory = "Contested", icon = ICON .. "INV_Misc_Bag_EnchantedRunecloth", stepA = 3, stepH = 3,
+      note = "Search the Pocket Litter and the Mound of Dirt." },
+    { id = "bag_lm", name = "Loch Modan Dam", kind = "quest", min = 14, map = 1432, x = 0.494, y = 0.129,
+      zone = "Loch Modan", territory = "Contested", icon = ICON .. "INV_Misc_Bag_EnchantedRunecloth", stepA = 4, stepH = 4,
+      note = "Take the Eagle Figurine from the carved heads on the dam." },
+    { id = "bag_tw", name = "Thoradin's Wall", kind = "quest", min = 14, map = 1424, x = 0.873, y = 0.496,
+      zone = "Hillsbrad Foothills", territory = "Contested", icon = ICON .. "INV_Misc_Bag_EnchantedRunecloth", stepA = 5, stepH = 5,
+      note = "Climb up with the cart and open the Messenger Bag." },
 }
+AT.BAG_STEPS = 5   -- the steps of the Cozy Sleeping Bag chain
+
+-- The step of a Sleeping Bag quest stop for this character's faction (Horde: the Barrens first)
+function AT.BagStep(stop)
+    if not stop or stop.kind ~= "quest" then return nil end
+    local faction = UnitFactionGroup and UnitFactionGroup("player")
+    return faction == "Alliance" and stop.stepA or stop.stepH
+end
+
+-- Sleeping Bag quest stops on the map: on unless switched off (legend row or Options > General)
+function AT.BagStopsShown()
+    return not (AzerothTaxiDB and AzerothTaxiDB.bagStopsOff)
+end
 
 -- Raids announced for Forever and not in the client yet: listed, not bookable
 AT.SoonRaids = {
     { name = "Barrow Deeps", note = "10 players, Mount Hyjal - opens 9 December 2026", min = 60 },
     { name = "Hyjal Summit", note = "20 players, Mount Hyjal - opens 9 December 2026", min = 60 },
 }
+
+-- Battlegrounds (WoW Forever 1.60.1): queue rides. Never in AT.Stops (those are places to travel to).
+-- id travels in the hidden messages: never change an existing one. min = the lowest level the game lets in.
+-- name = the English name; GetBattlefieldStatus gives the client's own (matched in BgQueue.lua).
+-- art = the game's loading screen by path (a missing one falls back to the icon); Darkspear Islands: icon only.
+-- pins = where each side's entrance (portal and supply officer) stands, for the map only: a pin there
+-- shows the battleground; a ride is still a queue ride, nobody is summoned to it.
+-- Positions: Warcraft Tavern's Forever PvP vendor guide (the supply officers stand by the portals).
+AT.Battlegrounds = {
+    { id = "bg_wsg", name = "Warsong Gulch", kind = "bg", min = 10, icon = ICON .. "INV_Misc_Rune_07", art = LOADSCREEN .. "LoadScreenWarsongGulch", note = "10 v 10",
+      pins = { Horde = { map = 1413, x = 0.467, y = 0.084, zone = "The Barrens" },
+               Alliance = { map = 1440, x = 0.616, y = 0.838, zone = "Ashenvale" } } },
+    { id = "bg_ab", name = "Arathi Basin", kind = "bg", min = 20, icon = ICON .. "INV_Jewelry_Amulet_07", art = LOADSCREEN .. "LoadScreenArathiBasin", note = "15 v 15",
+      pins = { Horde = { map = 1417, x = 0.736, y = 0.298, zone = "Arathi Highlands" },
+               Alliance = { map = 1417, x = 0.460, y = 0.456, zone = "Arathi Highlands" } } },
+    { id = "bg_dsi", name = "Darkspear Islands", kind = "bg", min = 30, icon = ICON .. "INV_BannerPVP_02", note = "15 v 15",
+      pins = { Horde = { map = 1413, x = 0.651, y = 0.345, zone = "The Barrens" },
+               Alliance = { map = 1413, x = 0.635, y = 0.588, zone = "The Barrens" } } },
+    { id = "bg_av", name = "Alterac Valley", kind = "bg", min = 51, icon = ICON .. "INV_Jewelry_Necklace_21", art = LOADSCREEN .. "LoadScreenAlteracValley", note = "40 v 40, one bracket 51-60",
+      pins = { Horde = { map = 1416, x = 0.628, y = 0.596, zone = "Alterac Mountains" },
+               Alliance = { map = 1416, x = 0.396, y = 0.816, zone = "Alterac Mountains" } } },
+}
+AT.BgById = {}
+for _, b in ipairs(AT.Battlegrounds) do AT.BgById[b.id] = b end
+
+-- A battleground's pin for the map: its entrance on this character's side, as a stop-like table
+-- (id, kind "bg", map, x, y, zone, name, min, bg). nil when it has none. Not a place to be summoned to.
+local bgPins = {}
+function AT.BgPin(b)
+    local faction = UnitFactionGroup and UnitFactionGroup("player")
+    local p = b and b.pins and (b.pins[faction] or b.pins.Horde)
+    if not p then return nil end
+    local key = b.id .. (faction or "")
+    local pin = bgPins[key]
+    if not pin then
+        pin = { id = b.id, kind = "bg", bg = b, name = b.name, min = b.min, icon = b.icon, art = b.art, note = b.note,
+                map = p.map, x = p.x, y = p.y, zone = p.zone, territory = faction == "Alliance" and "Alliance" or "Horde" }
+        bgPins[key] = pin
+    end
+    return pin
+end
+
+-- Battleground pins on the map: on unless switched off (legend row or Options > General)
+function AT.BgPinsShown()
+    return not (AzerothTaxiDB and AzerothTaxiDB.bgPinsOff)
+end
+
+-- The bracket a level is in for a battleground: 10-19 ... 50-59, 60; Alterac Valley is one 51-60 bracket.
+-- nil = too low. A group queue works only when the driver and the rider are in the same bracket.
+function AT.BgBracket(bgId, level)
+    local b = AT.BgById[bgId]
+    level = tonumber(level) or 0
+    if not b or level < b.min then return nil end
+    if bgId == "bg_av" then return "51-60" end
+    if level >= 60 then return "60" end
+    local lo = math.floor(level / 10) * 10
+    return lo .. "-" .. (lo + 9)
+end
 
 AT.StopById = {}
 for _, s in ipairs(AT.Stops) do AT.StopById[s.id] = s end
@@ -120,9 +212,10 @@ end
 
 -- The picture of a stop for a texture: loading screen (cropped to a wide strip) or icon
 function AT.SetStopArt(tex, stop, wide)
-    if stop.art then
-        tex:SetTexture(stop.art)
-        if stop.art >= 7000000 then tex:SetTexCoord(0.20, 0.80, 0.30, 0.70)   -- Forever's new screens
+    -- a path (battlegrounds) that the client cannot load: SetTexture says false - the icon instead
+    local loaded = stop.art and tex:SetTexture(stop.art) ~= false
+    if loaded then
+        if type(stop.art) == "number" and stop.art >= 7000000 then tex:SetTexCoord(0.20, 0.80, 0.30, 0.70)   -- Forever's new screens
         else tex:SetTexCoord(0.18, 0.82, 0.30, 0.70) end
     else
         tex:SetTexture(stop.icon or "Interface\\Icons\\INV_Misc_Map_01")

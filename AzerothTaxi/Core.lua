@@ -440,7 +440,8 @@ AT.CustomStops = {}   -- [id] = a stop table; id is "@" .. the host's name
 
 function AT.GetStop(id)
     if not id then return nil end
-    return AT.StopById[id] or AT.CustomStops[id] or (AT.myCustom and AT.myCustom.id == id and AT.myCustom) or nil
+    return AT.StopById[id] or AT.CustomStops[id] or (AT.myCustom and AT.myCustom.id == id and AT.myCustom)
+        or (AT.BgById and AT.BgById[id]) or nil
 end
 
 -- A name for a custom stop: "Near <dungeon or city>" when one is close, else the subzone and zone
@@ -666,6 +667,7 @@ local function sendGuild(...)
     if not IsInGuild() then return false end
     return sendTo("GUILD", nil, ...)
 end
+AT.SendGuild = sendGuild
 
 -- The taxi network: a hidden chat channel every Azeroth Taxi player joins. Status and "who is out there?"
 -- go through it, so players see taxis and helpers who are not in their guild. Only hidden addon messages
@@ -689,6 +691,7 @@ local function sendNet(...)
     stat("sentNet")
     return true
 end
+AT.SendNet = sendNet
 -- both: the guild and the network (a guildmate in the network gets it twice - harmless)
 local function sendAll(...)
     sendGuild(...)
@@ -836,6 +839,7 @@ whoAsk = function(stop, classID, burst, classFile, levels)
     C_Timer.After(6, function() if Who.target == burst then whoRelease() end end)
     return true
 end
+AT.WhoAsk = whoAsk   -- for BgQueue.lua / AskNearby.lua: a /who of a zone, from a click only
 
 -- Is this /who row of the class we search? The class token first, else the class's name in the client's language
 local function whoClassMatches(info, classFile)
@@ -1201,10 +1205,11 @@ local function onStatus(sender, f)
     hostSet(sender, role, stopId ~= "-" and stopId or nil, state,
         { price = tonumber(f[6]), helpers = tonumber(f[7]), queue = tonumber(f[8]), free = tonumber(f[9]),
           rating = tonumber(f[14]) and tonumber(f[14]) > 0 and tonumber(f[14]) / 10 or nil, ratings = tonumber(f[15]) })
-    for id, count in string.gmatch(f[12] or "", "([%w]+):(%d+)") do
+    -- stop ids may hold "_" (bag_wf...); clients older than 0.6.8 read only letters and digits and skip them
+    for id, count in string.gmatch(f[12] or "", "([%w_]+):(%d+)") do
         if AT.StopById[id] then AT.demand[id] = { count = tonumber(count), seen = GetTime() } end
     end
-    for name, stopId2, st, age in string.gmatch(f[13] or "", "([^/,]+)/([%w]+)/(%u)/(%d+)") do
+    for name, stopId2, st, age in string.gmatch(f[13] or "", "([^/,]+)/([%w_]+)/(%u)/(%d+)") do
         if AT.GetStop(stopId2) then
             hostSet(name, (st == "H" or st == "M") and st or "W", stopId2, st == "M" and "R" or st, nil, true, tonumber(age))
         end
@@ -1460,6 +1465,7 @@ AT.ride = nil
 local function newId()
     return tostring(math.random(100000, 999999))
 end
+AT.NewId = newId
 
 function AT.RideActive()
     local r = AT.ride
@@ -1487,12 +1493,13 @@ local function rideEnd(state, msg)
     if state == "failed" then stat("ridesFailed") end
     if not r.journaled and not r.sim then
         r.journaled = true
-        AT.Journal({ role = "passenger", how = r.chosen and r.chosen.kind or (r.how == "mage" and "portal" or "summon"), stop = r.stop and r.stop.id,
+        AT.Journal({ role = "passenger", how = r.chosen and r.chosen.kind or (r.how == "mage" and "portal" or (r.how == "queue" and "queue" or "summon")), stop = r.stop and r.stop.id,
             other = r.chosen and r.chosen.name, price = r.chosen and r.chosen.price, result = state, why = msg,
             wait = math.floor(GetTime() - (r.at or GetTime())), step = r.failedAt })
     end
     AT.Refresh()
 end
+AT.RideEnd = rideEnd
 
 -- "Your own helpers": members of my group who stand in the zone of the stop can click the warlock's portal.
 -- With two of them a lone warlock joins MY group for the summon (and leaves it after) - nobody leaves the group.
@@ -1559,6 +1566,8 @@ function AT.BarBackAfterAction()
 end
 
 function AT.StartRide(stopId, how)
+    -- a battleground: a queue ride (BgQueue.lua) - a player at a battlemaster queues you as a group
+    if AT.BgById and AT.BgById[stopId] and AT.StartQueueRide then return AT.StartQueueRide(stopId) end
     AT.BarOpenForAction()
     if AT.sim and AT.EndSimForReal then AT.EndSimForReal() end   -- a real ride: the simulation ends first
     local r = AT.ride
@@ -1714,7 +1723,7 @@ function AT.CancelRide(quiet)
     AT.Log("ride", "cancel", r.state, quiet and "quiet" or "")
     if not r.journaled and not r.sim then
         r.journaled = true
-        AT.Journal({ role = "passenger", how = r.chosen and r.chosen.kind or (r.how == "mage" and "portal" or "summon"), stop = r.stop and r.stop.id,
+        AT.Journal({ role = "passenger", how = r.chosen and r.chosen.kind or (r.how == "mage" and "portal" or (r.how == "queue" and "queue" or "summon")), stop = r.stop and r.stop.id,
             other = r.chosen and r.chosen.name, price = r.chosen and r.chosen.price, result = "cancelled",
             wait = math.floor(GetTime() - (r.at or GetTime())), step = r.state })
     end
@@ -1769,7 +1778,7 @@ function AT.TakeBest()
     -- in a group: the taxi has to invite me, so now that one is found, ask to leave the group
     if r.mustLeave and IsInGroup() and not o.join and StaticPopup_Show then
         r.askingLeave = true
-        local what = AT.Short(o.name) .. " (" .. (o.kind == "portal" and L["portal"] or L["summon"]) .. ", "
+        local what = AT.Short(o.name) .. " (" .. (o.kind == "portal" and L["portal"] or (o.kind == "queue" and L["battleground queue"] or L["summon"])) .. ", "
             .. ((o.price or 0) > 0 and AT.Money(o.price) or L["free"]) .. ")"
         StaticPopup_Show("AZEROTHTAXI_LEAVE", string.format(L["Taxi found: %s. Leave your group to join it?"], what), nil, { id = r.id })
         play(SND_SOFT)
@@ -1782,7 +1791,7 @@ function AT.TakeBest()
     AT.Log("ride", "accept", o.name, o.price)
     play(SND_SOFT)
     AT.Refresh()
-    C_Timer.After(o.onCall and C.ONCALL_WAIT or (o.join and C.INVITE_WAIT + 40) or C.INVITE_WAIT, function()
+    C_Timer.After(o.onCall and C.ONCALL_WAIT or (o.join and C.INVITE_WAIT + 40) or (o.kind == "queue" and (C.QUEUE_INVITE_WAIT or 90)) or C.INVITE_WAIT, function()
         if AT.ride == r and r.state == "accepted" and r.chosen == o then
             send(o.via or o.name, "X", r.id)
             AT.TakeBest()   -- the next best offer, if any
@@ -2205,7 +2214,8 @@ function AT.HelperNames()
     local target = UnitExists("target") and UnitIsPlayer("target") and AT.FullName("target") or nil
     for _, unit in ipairs(groupUnits()) do
         local name = AT.FullName(unit)
-        if name and not queueFind(name) and not (target and AT.Same(name, target)) then names[#names + 1] = name end
+        if name and not queueFind(name) and not (target and AT.Same(name, target))
+            and not (AT.QueueRider and AT.Same(name, AT.QueueRider())) then names[#names + 1] = name end
     end
     -- recruited helpers first
     table.sort(names, function(a, b)
@@ -2471,6 +2481,7 @@ end
 
 local function onAccept(sender, id, stopId, from, leader)
     if AT.OnCallAccept and AT.OnCallAccept(sender, id, stopId, from) then return end   -- for my mage on call
+    if AT.OnQueueAccept and AT.OnQueueAccept(sender, id, stopId, from) then return end   -- a battleground queue ride
     if queueFind(sender, id) then return end
     local mage = AT.HostKind() == "mage"
     local ok, why
@@ -2961,7 +2972,8 @@ local function onMessage(msg, sender, channel)
         elseif kind == "W" and id and AT.StopById[id] then
             -- a passenger found no taxi there: orange ring on the map; a warlock also gets it on his bar
             AT.AddWanted(id, sender)
-        elseif kind == "P?" and AT.OnPing then AT.OnPing(sender, tonumber(f[3])) end
+        elseif kind == "P?" and AT.OnPing then AT.OnPing(sender, tonumber(f[3]))
+        elseif kind == "BQ" and AT.OnQueueQuery then AT.OnQueueQuery(sender, f) end
         if AT.SeenOnline then AT.SeenOnline(sender) end
         return
     end
@@ -2974,6 +2986,11 @@ local function onMessage(msg, sender, channel)
     if kind == "BR" then if AT.OnBugChunk then AT.OnBugChunk(sender, f) end return end
     if kind == "RL" then if AT.NetRidesList then AT.NetRidesList(sender, f) end return end
     if kind == "BA" then if AT.OnBugAck then AT.OnBugAck(sender, f[3]) end return end
+    -- battleground queue rides (BgQueue.lua): query, offer, queued, paid by mail
+    if kind == "BQ" or kind == "QO" or kind == "QD" or kind == "QP" then
+        if AT.OnQueueMessage then AT.OnQueueMessage(kind, sender, f) end
+        return
+    end
 
     -- passenger side
     if kind == "O" then
@@ -3131,6 +3148,7 @@ local function onMessage(msg, sender, channel)
         local e = queueFind(sender, id)
         if e then queueRemove(e, "cancelled"); AT.Say(AT.LF("%s left the queue.", sender)) end
         if AT.OnCallCancel then AT.OnCallCancel(sender, id) end
+        if AT.OnQueueCancel then AT.OnQueueCancel(sender, id) end
 
     -- warlock side
     elseif kind == "Q" then
@@ -3240,7 +3258,7 @@ local function announceJoins()
         if n then now[norm(n) or n] = n end
     end
     local db = AzerothTaxiDB
-    local busy = db.taxiOn or db.helperOn or AT.help.warlock or AT.ride or #AT.host.queue > 0
+    local busy = db.taxiOn or db.helperOn or AT.help.warlock or AT.ride or #AT.host.queue > 0 or (AT.QueueJob and AT.QueueJob())
     if rosterPrev and busy then
         for key, n in pairs(now) do
             if not rosterPrev[key] then
@@ -3250,8 +3268,11 @@ local function announceJoins()
                     role = "|cffff8c26" .. L["passenger"] .. "|r" .. (st and (" " .. AT.LF("to %s", st.name)) or "")
                 end end
                 if not role and AT.ride and AT.ride.chosen and AT.Same(AT.ride.chosen.name, n) then
-                    role = AT.ride.chosen.kind == "portal" and ("|cff66b2ff" .. L["mage - your taxi"] .. "|r") or ("|cffb273ff" .. L["warlock - your taxi"] .. "|r")
+                    role = AT.ride.chosen.kind == "portal" and ("|cff66b2ff" .. L["mage - your taxi"] .. "|r")
+                        or (AT.ride.chosen.kind == "queue" and ("|cffffd100" .. L["queue driver - your ride"] .. "|r"))
+                        or ("|cffb273ff" .. L["warlock - your taxi"] .. "|r")
                 end
+                if not role and AT.QueueRider and AT.Same(AT.QueueRider(), n) then role = "|cffff8c26" .. L["battleground queue rider"] .. "|r" end
                 if not role and AT.help.warlock and AT.Same(AT.help.warlock, n) then role = "|cffb273ff" .. L["warlock you help"] .. "|r" end
                 if not role then
                     for _, h in pairs(AT.host.helpers) do if AT.Same(h.name, n) then role = "|cff59d9bf" .. L["helper"] .. "|r" end end
@@ -3645,7 +3666,7 @@ C_Timer.NewTicker(1, function()
     AT.Safe("tick", function()
         tick = tick + 1
         local r = AT.ride
-        if r and r.state == "group" and r.chosen then
+        if r and r.state == "group" and r.chosen and r.chosen.kind ~= "queue" then
             local unit = AT.UnitOf(r.chosen.name)
             if unit and near(unit) then
                 r.state = "arrived"
@@ -4168,6 +4189,7 @@ SlashCmdList.AZEROTHTAXI = function(input)
         elseif cmd == "pitch" then AT.Pitch(rest)
         elseif cmd == "invitebar" and AT.IsDev() then if AT.ToggleInviteBar then AT.ToggleInviteBar() end
         elseif cmd == "oncall" then AT.GoOnCall()
+        elseif cmd == "queue" and AT.QueueCommand then AT.QueueCommand(rest)
         elseif cmd == "reset" then
             db.barPos, db.miniPos = nil, nil
             if AT.PlaceBar then AT.PlaceBar() end
@@ -4190,6 +4212,7 @@ SlashCmdList.AZEROTHTAXI = function(input)
             end
             print("  |cffffd100/taxi errors|r - " .. L["the error log"])
             print("  |cffffd100/taxi bug|r - " .. L["report a bug or an idea"])
+            print("  |cffffd100/taxi queue on|off|price 20s|r - " .. L["any class at a battlemaster: queue players for battlegrounds"])
             print("  |cffffd100/taxi oncall|r - " .. L["mages: go on call here, log out, play another character - it calls you when a traveller comes"])
             print("  |cffffd100/taxi pitch|r - " .. L["tell your target about Azeroth Taxi (s: General, y: yell) - you press Enter"])
             print("  |cffffd100/taxi adchannel <name>|r - " .. L["the channel for your ads (default: General, /1); /taxi adchannel alone resets it"])

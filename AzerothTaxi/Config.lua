@@ -48,6 +48,11 @@ AT.Config = {
     STATUS_ASK_MAX = 20,       -- known hosts asked for their status when the map opens
     GOSSIP = 4,                -- other hosts a status answer passes on
 
+    -- Battleground queue rides (any class drives; not part of the rules code)
+    QUEUE_DEFAULT = 2000,      -- 20s: the suggested price of one queue (0 allowed, no limits)
+    QUEUE_INVITE_WAIT = 90,    -- seconds the rider waits for the driver's invite (the driver clicks Invite himself)
+    QUEUE_WAIT = 300,          -- seconds the driver has to queue the rider once he is in the group
+
     -- Reputation
     UNPAID_LIMIT = 3,          -- unpaid summons (from different warlocks) before a passenger is ignored
 }

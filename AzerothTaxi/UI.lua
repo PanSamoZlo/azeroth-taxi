@@ -268,6 +268,18 @@ local function buildBar()
     end)
     bar.ad:HookScript("OnLeave", function() GameTooltip:Hide() end)
     bar.ad:Hide()
+    -- warlocks short of helpers: ask ONE player without the addon, one whisper per click (next to Find helpers)
+    bar.ask = S.Button(bar, L["Ask a player nearby"], 140, 20)
+    bar.ask:SetScript("OnClick", function() AT.AskNearby() end)
+    bar.ask:HookScript("OnEnter", function(self)
+        S.TipOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine(L["Ask a player nearby"])
+        GameTooltip:AddLine(L["For players without Azeroth Taxi. Each click whispers one friendly player near you (or in your zone) once, offering a share of the fare. Find helpers still asks everyone with the addon."], 1, 1, 1, true)
+        GameTooltip:AddLine(L["When he answers yes, Invite shows on the bar. You pay his share by trade."], 0.6, 0.6, 0.6, true)
+        GameTooltip:Show()
+    end)
+    bar.ask:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    bar.ask:Hide()
 
     -- a glow for "look here" moments (summon accepted, click the portal)
     bar.glow = bar:CreateTexture(nil, "BACKGROUND", nil, -1)
@@ -403,10 +415,33 @@ local function stepLines(list, at, failed)
     return out
 end
 
+local ORDER_QUEUE = { search = 1, offers = 1, accepted = 3, group = 4, paid = 6 }
+
 local function barSteps()
     local db = AzerothTaxiDB
     if db.barSteps == false then return nil end
     local r = AT.ride
+    if r and r.stop and r.how == "queue" then
+        local who = r.chosen and AT.Short(r.chosen.name) or nil
+        local state = r.state == "failed" and (r.failedAt or "search") or r.state
+        local due = r.chosen and AT.MailDue and AT.MailDue(r.id)
+        local list = { AT.LF("Find a queue driver for %s (%s)", r.stop.name, r.bracket or "?"),
+            L["Driver found"] .. (who and (": " .. who .. " - " .. AT.Money(r.chosen.price)) or ""),
+            AT.LF("Join %s's group", who or L["the driver"]), L["He queues you at the battlemaster (Join as Group)"],
+            L["In the queue - the driver leaves the group"],
+            (r.chosen and (r.chosen.price or 0) > 0) and L["Pay by mail (the letter is filled in for you)"] or L["Rate the ride"] }
+        local at = ORDER_QUEUE[state] or 1
+        if r.state == "paid" then at = (due or (r.chosen and not r.rated and (r.chosen.price or 0) == 0)) and 6 or 7 end
+        return stepLines(list, at, r.state == "failed")
+    end
+    local job = AT.QueueJob and AT.QueueJob()
+    if job and not r then
+        local who = AT.Short(job.name)
+        local list = { AT.LF("Invite %s", who), AT.LF("%s in your group", who), L["Open the battlemaster and press Join as Group"],
+            AT.LF("%s is in the queue", who), L["Leave the group (and your own queue if you do not want to play)"] }
+        local at = job.state == "accepted" and (job.invitedAt and 2 or 1) or (job.state == "group" and 3 or 5)
+        return stepLines(list, at)
+    end
     if r and r.stop then
         local who = r.chosen and AT.Short(r.chosen.name) or nil
         local state = r.state == "failed" and (r.failedAt or "search") or r.state
@@ -528,8 +563,12 @@ local function refreshBar()
     local helperOn = (db.helperOn and db.helperChosen) or AT.help.warlock ~= nil or (db.helperOn and AT.help.called ~= nil)
     local request = AT.help.request and not hostOn and not AT.help.warlock
     local hostBar = db.hostBar ~= false and AT.HostKind() ~= nil and not helperOn and not (AT.InInstance and AT.InInstance())
+    -- battleground queue driver: a ride going on comes first; only "on" shows when nothing else does
+    local qjob = AT.QueueJob and AT.QueueJob()
+    local qdOn = db.queueOn and not hostOn
     bar.glow:Hide(); bar.glowAnim:Stop()
-    if not r and not hostOn and not helperOn and not request and not hostBar then
+    bar.ask:Hide()
+    if not r and not hostOn and not helperOn and not request and not hostBar and not qjob and not qdOn then
         bar:Hide()
         bar.mini:Hide()
         updateSecure()
@@ -546,7 +585,11 @@ local function refreshBar()
             title = tc .. "Azeroth Taxi|r " .. GRAY .. L["to"] .. "|r " .. stop
             local b = r.burst
             local total = math.max(b.sent, b.found + (r.fromBook or 0))
-            if r.state == "offers" then
+            if r.how == "queue" then
+                title = tc .. L["Battleground queue"] .. "|r " .. GRAY .. "-|r " .. stop .. " " .. GRAY .. "(" .. (r.bracket or "?") .. ")|r"
+                sub = r.state == "offers" and AT.LF("Offers: %s - picking the best driver...", WHITE .. #r.offers .. "|r")
+                    or L["Asking queue drivers at the battlemasters in your bracket..."]
+            elseif r.state == "offers" then
                 sub = AT.LF("Offers: %s - picking the best taxi...", WHITE .. #r.offers .. "|r")
             else
                 sub = AT.LF(r.how == "mage" and "Searching... asked %s of %s mages" or "Searching... asked %s of %s warlocks", WHITE .. b.sent .. "|r", total)
@@ -568,12 +611,18 @@ local function refreshBar()
             if r.chosen.rides then rk, rkc = AT.DriverRankFor(r.chosen.rides) end
             title = WHITE .. AT.Short(r.chosen.name) .. "|r " .. (rk ~= "" and (rkc .. rk .. "|r ") or "")
                 .. AT.RatingText(r.chosen.rating, r.chosen.ratings) .. " " .. GRAY .. "-|r " .. AT.Money(r.chosen.price)
-                .. GRAY .. (r.chosen.kind == "portal" and (" - " .. L["portal"]) or (" - " .. L["helpers"] .. " " .. math.min(r.chosen.helpers, C.HELPERS) .. "/" .. C.HELPERS)) .. "|r"
+                .. GRAY .. (r.chosen.kind == "portal" and (" - " .. L["portal"]) or (r.chosen.kind == "queue" and (" - " .. L["battleground queue"])
+                    or (" - " .. L["helpers"] .. " " .. math.min(r.chosen.helpers, C.HELPERS) .. "/" .. C.HELPERS))) .. "|r"
             sub = (r.chosen.join and (r.askLeader and AT.LF("Ask %s to invite %s - your whisper is open, press Enter", WHITE .. AT.Short(r.askLeader) .. "|r", AT.Short(r.chosen.name))
                     or AT.LF("Inviting %s into your group - your group stays together", AT.Short(r.chosen.name))))
                 or (r.invited and L["Invite sent - joining the taxi..."]
                 or (r.chosen.onCall and L["Mage on call - he is logging in, about 2-3 min. Stay in this zone."] or L["Waiting for the invite..."]))
                 .. (r.chosen.speed and (GRAY .. " - " .. AT.LF("his rides take ~%s", (r.chosen.speed < 90 and AT.LF("%s s", r.chosen.speed) or AT.MinutesText(r.chosen.speed))) .. "|r") or "")
+            setAction(L["Cancel"], function() AT.CancelRide() end)
+        elseif r.state == "group" and r.chosen.kind == "queue" then
+            icon = r.stop.icon or "Interface\\Icons\\INV_BannerPVP_02"
+            title = tc .. L["Battleground queue"] .. "|r " .. GRAY .. "-|r " .. stop
+            sub = AT.LF("In %s's group - he queues you at the battlemaster now. Stay in the group.", WHITE .. AT.Short(r.chosen.name) .. "|r")
             setAction(L["Cancel"], function() AT.CancelRide() end)
         elseif r.state == "group" and r.chosen.kind == "portal" then
             icon = "Interface\\AddOns\\AzerothTaxi\\Media\\host_mage"
@@ -643,6 +692,16 @@ local function refreshBar()
                         bar.glow:Show(); bar.glowAnim:Play()
                     end
                 end
+                -- a queue ride: the fare goes by mail - the letter is filled in at a mailbox, the player presses Send
+                local due = r.chosen and r.chosen.kind == "queue" and AT.MailDue and AT.MailDue(r.id)
+                if due then
+                    sub = AT.LF("Send %s to %s by mail", WHITE .. AT.Money(due.amount) .. "|r", WHITE .. AT.Short(due.to) .. "|r")
+                        .. GRAY .. " - " .. L["at a mailbox the letter is filled in"] .. "|r"
+                    setAction(L["Pay by mail"], function() AT.PayByMail(r.id) end, "primary")
+                    bar.alt:SetText(L["Close"])
+                    bar.alt:SetScript("OnClick", function() AT.ride = nil; AT.Refresh() end)
+                    bar.alt:Show()
+                end
             end
         end
     elseif request then
@@ -658,6 +717,39 @@ local function refreshBar()
         bar.alt:SetScript("OnClick", AT.DeclineHelpRequest)
         bar.alt:Show()
         bar.glow:Show(); bar.glowAnim:Play()
+    elseif qjob or (qdOn and not hostBar) then
+        -- battleground queue driver (any class)
+        local tc = setRole("passenger")
+        local j = qjob
+        icon = (j and AT.BgById[j.bg] and AT.BgById[j.bg].icon) or "Interface\\Icons\\INV_BannerPVP_02"
+        if not j then
+            title = tc .. L["Queue driver"] .. "|r " .. GRAY .. "-|r " .. AT.Money(AT.QueuePrice()) .. " " .. GRAY .. L["per queue"] .. "|r"
+            sub = AT.AtBattlemaster() and (FEL .. L["At a battlemaster: riders in your bracket are sent to you."] .. "|r")
+                or ("|cffffd100" .. L["Go to a capital (battlemaster) to take riders."] .. "|r")
+            setAction(L["Queue driver off"], function() AT.SetQueueDriver(false) end)
+        else
+            title = tc .. L["Queue ride"] .. "|r " .. WHITE .. AT.Short(j.name) .. "|r " .. GRAY .. "-|r " .. (AT.BgById[j.bg] and AT.BgById[j.bg].name or "?")
+                .. " " .. GRAY .. "-|r " .. AT.Money(j.price)
+            if j.state == "accepted" then
+                sub = j.invitedAt and AT.LF("Invite sent - waiting for %s to join.", AT.Short(j.name))
+                    or L["Invite him, then queue you both at the battlemaster."]
+                setAction(AT.LF("Invite %s", AT.Short(j.name)), function() AT.QueueInvite() end, "primary")
+                if not j.invitedAt then bar.glow:Show(); bar.glowAnim:Play() end
+            elseif j.state == "group" then
+                sub = FEL .. L["Open the battlemaster and press Join as Group."] .. "|r"
+                setAction(nil)
+                bar.glow:Show(); bar.glowAnim:Play()
+            else
+                sub = FEL .. AT.LF("%s is in the queue.", AT.Short(j.name)) .. "|r " .. GRAY .. L["Leave the group - and your own queue if you do not want to play."] .. "|r"
+                setAction(L["Leave group"], function() AT.QueueLeaveGroup() end, "primary")
+                bar.glow:Show(); bar.glowAnim:Play()
+            end
+            if j.state ~= "queued" then
+                bar.alt:SetText(L["Drop"])
+                bar.alt:SetScript("OnClick", function() AT.QueueDrop() end)
+                bar.alt:Show()
+            end
+        end
     elseif hostOn and (simHost or AT.HostKind()) == "mage" then
         local tc = setRole("mage")
         icon = "Interface\\AddOns\\AzerothTaxi\\Media\\host_mage"
@@ -685,8 +777,19 @@ local function refreshBar()
             local s = AT.GetStop(id)
             if s then sub = sub .. " - |cffff8020" .. AT.LF("wanted: %s (%s)", s.name, w.count) .. "|r"; break end
         end
+        local yes = AT.AskYes and AT.HelperCount() < C.HELPERS and AT.AskYes()
         if db.testMode and next then
             setAction("Done (test)", function() AT.TestDone() end)
+        elseif yes then
+            -- a player without the addon said yes to "Ask a player nearby": one click invites him
+            local _, _, share = AT.SplitSummon(AT.MyPrice())
+            sub = AT.LF("%s said yes - Invite", WHITE .. AT.Short(yes.name) .. "|r") .. GRAY .. " - "
+                .. AT.LF("his share %s per summon, by trade", AT.Money(share)) .. "|r"
+            setAction(AT.LF("Invite %s", AT.Short(yes.name)), function() AT.AskInvite(yes.name) end, "primary")
+            bar.glow:Show(); bar.glowAnim:Play()
+            bar.alt:SetText(L["Find helpers"])
+            bar.alt:SetScript("OnClick", function() AT.CallHelpers(true) end)
+            bar.alt:Show()
         elseif AT.HelperCount() < C.HELPERS then
             setAction(L["Find helpers"], function() AT.CallHelpers(true) end)
             bar.alt:SetText(L["Taxi off"])
@@ -750,7 +853,7 @@ local function refreshBar()
         -- one button: stop helping. It never leaves the group (people took "Leave" for closing the bar).
         setAction(L["Stop helping"], function() AT.StopHelping() end)
     end
-    if not r and hostOn and AT.host.toRate[1] then
+    if not r and (hostOn or qjob or qdOn) and AT.host.toRate[1] then
         local x = AT.host.toRate[1]
         bar.stars.mode = "pax"
         bar.stars:Show()
@@ -775,6 +878,14 @@ local function refreshBar()
     else
         bar.ad:Hide()
     end
+    -- Ask a player nearby: an extra next to Find helpers, while a hosting warlock has fewer than two helpers
+    if not r and not qjob and not simHost and AT.AskNearbyAvailable and AT.AskNearbyAvailable() then
+        bar.ask:ClearAllPoints()
+        if bar.ad:IsShown() then bar.ask:SetPoint("TOPRIGHT", bar.ad, "TOPLEFT", -4, 0)
+        elseif bar.alt:IsShown() then bar.ask:SetPoint("TOPRIGHT", bar.alt, "TOPLEFT", -4, 0)
+        else bar.ask:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", -10, -2) end
+        bar.ask:Show()
+    end
     -- marks only while something is not real: a /taxi sim ride, or hosting in test mode
     if AT.sim then title = title .. " |cffff80ff[sim]|r"
     elseif db.testMode and db.devTab and db.taxiOn and not r then title = title .. " |cffff8040[test]|r" end
@@ -784,7 +895,9 @@ local function refreshBar()
     elseif r and (r.state == "arrived" or r.summonUp or r.portalUp) then alert = r.state .. tostring(r.summonUp) .. tostring(r.portalUp)
     elseif AT.help.clickAt then alert = "click" .. AT.help.clickAt
     elseif AT.help.called and not AT.help.warlock then alert = "called" .. AT.help.called.t
-    elseif hostOn and AT.NextPassenger and AT.NextPassenger() then alert = "next" .. AT.NextPassenger().name end
+    elseif hostOn and AT.NextPassenger and AT.NextPassenger() then alert = "next" .. AT.NextPassenger().name
+    elseif qjob then alert = "queue" .. qjob.id .. qjob.state
+    elseif AT.AskYes and AT.ask and AT.ask.yes[1] then alert = "askyes" .. AT.ask.yes[1].name end
     bar.alert = alert
     if bar.minimized then
         local small = db.minMode ~= "hide"
@@ -1152,6 +1265,43 @@ local function buildOptions()
     platesBtn:SetScript("OnClick", function() AT.TurnOnFriendlyPlates(); refreshLight() end)
     light:SetScript("OnShow", refreshLight)
 
+    -- battleground queue driver: any class, at a battlemaster
+    local qPage = optionsPage("Queue driver", "Battleground queue driver",
+        "Any class. Players far from a battlemaster ask for a queue; you stand at one (any capital), invite them, press Join as Group at the battlemaster and leave the group - they stay in the queue and pay you by mail.")
+    qPage:Check("I drive battleground queues", "queueOn",
+        "Off by default. While on and at a battlemaster (alone, not in a group), riders in your level bracket are sent to you. Every step is your click: Invite, Join as Group, Leave group. Leave your own queue afterwards if you do not want to play.",
+        function(v) AT.SetQueueDriver(v) end)
+    do
+        local pl = S.Text(qPage, "GameFontNormal", L["Your price per queue"], S.HEAD)
+        pl:SetPoint("TOPLEFT", 20, qPage.y - 4)
+        local minus = S.Button(qPage, "-", 26, 24)
+        minus:SetPoint("TOPLEFT", 20, qPage.y - 24)
+        local price = S.Text(qPage, "GameFontHighlightLarge", "")
+        price:SetPoint("LEFT", minus, "RIGHT", 10, 0)
+        price:SetWidth(90)
+        local plus = S.Button(qPage, "+", 26, 24)
+        plus:SetPoint("LEFT", price, "RIGHT", 10, 0)
+        local free = S.Button(qPage, L["Free"], 50, 22)
+        free:SetPoint("LEFT", plus, "RIGHT", 10, 0)
+        local sugg = S.Button(qPage, AT.LF("Suggested: %s", AT.Money(C.QUEUE_DEFAULT)), 140, 22)
+        sugg:SetPoint("LEFT", free, "RIGHT", 6, 0)
+        local function sync() price:SetText(AT.Money(AT.QueuePrice(), "0")) end
+        local function step(sign) AT.SetQueuePrice(AT.QueuePrice() + sign * (IsShiftKeyDown() and 100 or C.PRICE_STEP)); sync() end
+        minus:SetScript("OnClick", function() step(-1) end)
+        plus:SetScript("OnClick", function() step(1) end)
+        minus:Tip(L["Price"], L["Click: 5s. Shift-click: 1s."])
+        plus:Tip(L["Price"], L["Click: 5s. Shift-click: 1s."])
+        free:SetScript("OnClick", function() AT.SetQueuePrice(0); sync() end)
+        sugg:SetScript("OnClick", function() AT.SetQueuePrice(C.QUEUE_DEFAULT); sync() end)
+        qPage.checks[#qPage.checks + 1] = sync
+        sync()
+        local note = S.Text(qPage, "GameFontHighlightSmall", L["No limits: any price, or free. The rider pays by mail after the queue - the addon fills the letter in for him."], S.GRAY)
+        note:SetPoint("TOPLEFT", minus, "BOTTOMLEFT", 0, -10)
+        note:SetWidth(540)
+        note:SetJustifyH("LEFT")
+        qPage.y = qPage.y - 90
+    end
+
     -- general
     local general = optionsPage("General", "General")
     -- the language: the game's by default; Polish players pick it here (WoW has no Polish client)
@@ -1238,6 +1388,8 @@ local function buildOptions()
     general:Check("Thank-you note at login", "thanksOff", "On by default. A small note at the top of the screen for a few seconds: the taxi network grows with every player who installs it.", nil, true)
     general:Check("Tell me where travellers wait", "nudgeOff", "On by default. Warlocks and mages who do not host: a line in your chat (at most every 2 hours) when several travellers looked for a ride in the last hour.", nil, true)
     general:Check("Friendly nameplates during rides", "autoPlatesOff", "On by default. While a ride or a summon goes on, friendly nameplates come on (out of combat) so the light above the taxi shows; afterwards they go back to how you had them.", nil, true)
+    general:Check("Show Sleeping Bag quest stops on the map", "bagStopsOff", "On by default. The five places of the Cozy Sleeping Bag quest chain (level 14+) as small amber dots. Also a click on the row in the map's legend.", nil, true)
+    general:Check("Show battlegrounds on the map", "bgPinsOff", "On by default. The battleground entrances of your side, with the game's own icons. Also a click on the row in the map's legend.", nil, true)
     general:Check("Sounds", "sound", "On by default. A short sound when a taxi is found, a passenger comes, or a warlock calls you.")
     general:Check("Steps on the bar", "barSteps", "On by default. During a ride, a summon or a help the bar grows downward and lists every step: done, in progress, next.")
     general:Check("Host bar for warlocks and mages", "hostBar", "On by default. The bar stays on screen: the checklist, Start, Find helpers. The - on the bar hides it until you click the minimap button.")
@@ -1355,6 +1507,7 @@ local function buildOptions()
         { "/taxi helper", "become a helper, or stop helping" },
         { "/taxi price 60s", "warlock or mage: set your price (also 1g20s or 45)" },
         { "/taxi cancel", "cancel your ride" },
+        { "/taxi queue", "any class at a battlemaster: queue players for battlegrounds (on / off / price 20s)" },
         { "/taxi tour", "the quick tour of the window" },
         { "/taxi tutorial", "How it works, step by step" },
         { "/taxi welcome", "the roles screen" },
@@ -1372,7 +1525,7 @@ local function buildOptions()
     end
 
     -- sub-pages in order of use: General first, then the roles, the light, and the help pages last
-    local ORDER = { General = 1, Travel = 2, Helper = 3, ["Light above drivers"] = 4, Commands = 5, ["Report a bug"] = 6 }
+    local ORDER = { General = 1, Travel = 2, Helper = 3, ["Queue driver"] = 3.5, ["Light above drivers"] = 4, Commands = 5, ["Report a bug"] = 6 }
     local first = table.remove(optionPages, 1)
     table.sort(optionPages, function(a, b) return (ORDER[a.name] or 99) < (ORDER[b.name] or 99) end)
     table.insert(optionPages, 1, first)
