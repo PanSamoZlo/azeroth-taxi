@@ -14,6 +14,12 @@ Your group waits at the dungeon while you run across half the world? The quest s
 *   **Cozy Sleeping Bag quest** - all five steps of the chain on the map, in your faction's order. Skip the long runs between continents.
 *   The best offer is picked for you: fair price, short queue, experienced driver. Everything runs on hidden addon messages - nothing appears in anyone's chat. ![Every taxi on one map](https://media.forgecdn.net/attachments/2342/245/02-map-kalimdor-png.png)
 
+## New: name your price
+
+*   **Request a ride - your price.** No taxi at your stop yet? Pick Summon or Portal, type what you will pay (or use - and + in 10s steps) and send it. Every warlock or mage on call for that place gets it.
+*   **On call for warlocks and mages.** No more standing and waiting: play as usual, set your minimum price and up to 5 zones. You only hear about rides at or above your minimum. Accept, decline or ask for more - the first to accept takes the ride.
+*   The map shows how many drivers are on call in every zone.
+
 ## The map
 
 *   Every taxi, dungeon, battleground and quest stop on one map, with the colour of who is there: **warlocks purple**, **mages blue**, **helpers turquoise**, **travellers orange**.
@@ -30,7 +36,7 @@ Your group waits at the dungeon while you run across half the world? The quest s
 ## For mages
 
 *   Portals to the capitals for travellers near you. They pay before the portal opens - you never waste a rune.
-*   **On call:** park a mage alt and get called when someone needs a portal. ![Mages: sell portals without spamming chat](https://media.forgecdn.net/attachments/2342/249/06-host-portals-png.png)
+*   **On call:** play on, or park a mage alt, and get called when someone needs a portal at your price. ![Mages: sell portals without spamming chat](https://media.forgecdn.net/attachments/2342/249/06-host-portals-png.png)
 
 ## For PvP players
 
@@ -42,7 +48,7 @@ Your group waits at the dungeon while you run across half the world? The quest s
 
 ## Prices - you decide
 
-Every driver sets his own price, with no upper or lower limit. The addon suggests one from what other taxis asked in the last 14 days. A summon splits 2/3 for the warlock and 1/3 for the two helpers. **Free rides are welcome** - they help new players and bring more players to the network.
+A host who stands at a stop sets his own price. A traveller who requests a ride names his own price, and drivers on call set only the minimum they will take. The addon suggests one from what other taxis asked in the last 14 days. A summon splits 2/3 for the warlock and 1/3 for the two helpers. **Free rides are welcome** - they help new players and bring more players to the network.
 
 ## Ratings, ranks and your journal
 
