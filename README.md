@@ -1,4 +1,4 @@
-# Azeroth Taxi Forever
+# Azeroth Taxi Forever - Easy Summons & Portals
 
 A World of Warcraft addon for **WoW Forever** (client 1.60.1): like a taxi, but in Azeroth.
 Pick a place on the map, click once, and a warlock summons you there or a mage opens a portal. Far from a

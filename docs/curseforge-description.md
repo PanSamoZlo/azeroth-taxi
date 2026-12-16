@@ -1,4 +1,4 @@
-# Azeroth Taxi Forever
+# Azeroth Taxi Forever - Easy Summons & Portals
 
 **Like a taxi - but in Azeroth.** Summons, mage portals and battleground queues from other players, in one click.
 
