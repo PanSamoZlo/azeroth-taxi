@@ -605,6 +605,29 @@ local function refreshBar()
                 bar.alt:SetScript("OnClick", function() AT.SearchMore(r.other) end)
                 bar.alt:Show()
             end
+        elseif r.state == "request" and r.req then
+            -- a ride request: drivers on call answer; a higher price asked shows here to take or decline
+            icon = "Interface\\Icons\\INV_Letter_15"
+            local q = r.req
+            local zone = q.kind == "portal" and (AT.str(GetRealZoneText and GetRealZoneText()) or "?") or (AT.ZoneName(r.stop) or r.stop.zone or "?")
+            title = tc .. L["Ride request"] .. "|r " .. GRAY .. L["to"] .. "|r " .. stop .. " " .. GRAY .. "-|r " .. AT.Money(q.price)
+            local co = AT.ReqCounter and AT.ReqCounter()
+            if co then
+                sub = AT.LF("%s would take you for %s - take it?", WHITE .. AT.Short(co.name) .. "|r", WHITE .. AT.Money(co.price) .. "|r")
+                setAction(AT.LF("Accept %s", AT.Money(co.price)), function() AT.ReqTakeCounter() end, "active")
+                bar.alt:SetText(L["Decline"])
+                bar.alt:SetScript("OnClick", function() AT.ReqDeclineCounter() end)
+                bar.alt:Show()
+                bar.glow:Show(); bar.glowAnim:Play()
+            else
+                local n = AT.ReqOnCallCount and AT.ReqOnCallCount(r.stop.id, q.kind, q.price) or 0
+                sub = AT.LF(q.kind == "portal" and "Waiting for a mage in %s... (%s on call)" or "Waiting for a warlock in %s... (%s on call)",
+                    zone, WHITE .. n .. "|r")
+                bar.progress:Show()
+                bar.progress:SetStatusBarColor(unpack(S.ROLE.passenger))
+                bar.progress:SetValue(math.min(1, (GetTime() - r.at) / (C.REQ_TTL or 600)))
+                setAction(L["Cancel"], function() AT.CancelRide() end)
+            end
         elseif r.state == "accepted" then
             icon = r.chosen.kind == "portal" and "Interface\\AddOns\\AzerothTaxi\\Media\\host_mage" or "Interface\\AddOns\\AzerothTaxi\\Media\\host_warlock"
             local rk, rkc = "", ""
@@ -670,6 +693,12 @@ local function refreshBar()
             sub = r.msg or ""
             if r.state == "failed" then
                 setAction(L["Retry"], function() AT.StartRide(r.stop.id) end)
+                -- nobody there now: name a price, and warlocks or mages on call get it
+                if r.how ~= "queue" and r.stop.kind ~= "custom" and r.stop.kind ~= "bg" and AT.ShowRequestPopup then
+                    bar.alt:SetText(L["Request a ride"])
+                    bar.alt:SetScript("OnClick", function() AT.ShowRequestPopup(r.stop.id) end)
+                    bar.alt:Show()
+                end
             else
                 setAction(L["Close"], function() AT.ride = nil; AT.Refresh() end)
                 if r.chosen and not r.rated and AT.ShowRatePopup and not r.ratePopup then
@@ -1302,6 +1331,71 @@ local function buildOptions()
         qPage.y = qPage.y - 90
     end
 
+    -- on call: ride requests (warlocks and mages)
+    local ocPage = optionsPage("On call", "On call: ride requests",
+        "Warlocks and mages. A traveller names where he wants to go and what he pays. When it is one of your zones and at least your minimum, a small card asks you: Accept, Decline or ask for more. You keep playing - no need to stand at a stop.")
+    ocPage:Check("I take ride requests (on call)", "reqOn",
+        "Off by default. Warlocks: summons to your zones (you go there, then summon as usual). Mages: portals for travellers in your zones. In a fight the card waits until it is over; never in a dungeon.",
+        function(v) if AT.SetReqOn then AT.SetReqOn(v) end end)
+    do
+        local pl = S.Text(ocPage, "GameFontNormal", L["Your minimum"], S.HEAD)
+        pl:SetPoint("TOPLEFT", 20, ocPage.y - 4)
+        local minus = S.Button(ocPage, "-", 26, 24)
+        minus:SetPoint("TOPLEFT", 20, ocPage.y - 24)
+        local price = S.Text(ocPage, "GameFontHighlightLarge", "")
+        price:SetPoint("LEFT", minus, "RIGHT", 10, 0)
+        price:SetWidth(90)
+        local plus = S.Button(ocPage, "+", 26, 24)
+        plus:SetPoint("LEFT", price, "RIGHT", 10, 0)
+        local any = S.Button(ocPage, L["Any price"], 90, 22)
+        any:SetPoint("LEFT", plus, "RIGHT", 10, 0)
+        local function sync() price:SetText(AT.ReqMin and AT.Money(AT.ReqMin(), "0") or "") end
+        local function step(sign) if AT.SetReqMin then AT.SetReqMin(AT.ReqMin() + sign * (IsShiftKeyDown() and 100 or 5000)); sync() end end
+        minus:SetScript("OnClick", function() step(-1) end)
+        plus:SetScript("OnClick", function() step(1) end)
+        minus:Tip(L["Your minimum"], L["Click: 50s. Shift-click: 1s."])
+        plus:Tip(L["Your minimum"], L["Click: 50s. Shift-click: 1s."])
+        any:SetScript("OnClick", function() if AT.SetReqMin then AT.SetReqMin(0); sync() end end)
+        ocPage.checks[#ocPage.checks + 1] = sync
+        sync()
+        local note = S.Text(ocPage, "GameFontHighlightSmall", L["Requests below it never reach you. The traveller sets the price; you can still ask for more on the card."], S.GRAY)
+        note:SetPoint("TOPLEFT", minus, "BOTTOMLEFT", 0, -10)
+        note:SetWidth(540)
+        note:SetJustifyH("LEFT")
+        local zl = S.Text(ocPage, "GameFontNormal", L["Your zones"], S.HEAD)
+        zl:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 0, -16)
+        local zn = S.Text(ocPage, "GameFontHighlightSmall", "", S.GRAY)
+        zn:SetPoint("TOPLEFT", zl, "BOTTOMLEFT", 0, -4)
+        zn:SetWidth(540)
+        zn:SetJustifyH("LEFT")
+        local boxes = {}
+        local choices = AT.ReqZoneChoices and AT.ReqZoneChoices() or {}
+        local COLS, ROW = 3, 24
+        for i, z in ipairs(choices) do
+            local cb = CreateFrame("CheckButton", nil, ocPage, "UICheckButtonTemplate")
+            local col, row = (i - 1) % COLS, math.floor((i - 1) / COLS)
+            cb:SetPoint("TOPLEFT", zn, "BOTTOMLEFT", col * 185, -6 - row * ROW)
+            cb:SetSize(22, 22)
+            local fs = S.Text(cb, "GameFontHighlightSmall", z.name)
+            fs:SetPoint("LEFT", cb, "RIGHT", 2, 1)
+            fs:SetWidth(155)
+            fs:SetJustifyH("LEFT")
+            cb.map = z.map
+            cb:SetScript("OnClick", function(self)
+                if AT.ToggleReqZone then AT.ToggleReqZone(self.map) end
+                for _, b in ipairs(boxes) do b:SetChecked(AT.ReqZonePicked(b.map)) end
+            end)
+            boxes[#boxes + 1] = cb
+        end
+        local function syncZones()
+            for _, b in ipairs(boxes) do b:SetChecked(AT.ReqZonePicked and AT.ReqZonePicked(b.map) or false) end
+            zn:SetText(AT.LF("Up to %s, besides the zone you stand in (it always counts).", C.REQ_ZONES_MAX or 5))
+        end
+        ocPage.checks[#ocPage.checks + 1] = syncZones
+        syncZones()
+        ocPage.y = ocPage.y - 140 - math.ceil(#choices / COLS) * ROW
+    end
+
     -- general
     local general = optionsPage("General", "General")
     -- the language: the game's by default; Polish players pick it here (WoW has no Polish client)
@@ -1508,9 +1602,12 @@ local function buildOptions()
         { "/taxi price 60s", "warlock or mage: set your price (also 1g20s or 45)" },
         { "/taxi cancel", "cancel your ride" },
         { "/taxi queue", "any class at a battlemaster: queue players for battlegrounds (on / off / price 20s)" },
+        { "/taxi calls", "warlock or mage: ride requests on call (on / off / min 2g)" },
+        { "/taxi request", "name your price for a ride to the stop you picked" },
         { "/taxi tour", "the quick tour of the window" },
         { "/taxi tutorial", "How it works, step by step" },
         { "/taxi welcome", "the roles screen" },
+        { "/taxi news", "what changed in this version" },
         { "/taxi options", "these options" },
         { "/taxi reset", "put the bar back in its place" },
         { "/taxi errors", "how many errors were logged (for bug reports)" },
@@ -1525,7 +1622,7 @@ local function buildOptions()
     end
 
     -- sub-pages in order of use: General first, then the roles, the light, and the help pages last
-    local ORDER = { General = 1, Travel = 2, Helper = 3, ["Queue driver"] = 3.5, ["Light above drivers"] = 4, Commands = 5, ["Report a bug"] = 6 }
+    local ORDER = { General = 1, Travel = 2, Helper = 3, ["Queue driver"] = 3.5, ["On call"] = 3.2, ["Light above drivers"] = 4, Commands = 5, ["Report a bug"] = 6 }
     local first = table.remove(optionPages, 1)
     table.sort(optionPages, function(a, b) return (ORDER[a.name] or 99) < (ORDER[b.name] or 99) end)
     table.insert(optionPages, 1, first)

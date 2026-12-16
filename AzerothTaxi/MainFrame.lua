@@ -373,7 +373,9 @@ local function paintTabs()
     paintSide(current)
     -- invented players on screen (demo or simulation): say so in the header, so nobody tries to ride with them
     local fake = (AT.demo and "DEMO DATA - invented players") or (AT.sim and "SIMULATION") or nil
-    win.version:SetText("v" .. tostring(AT.VERSION) .. (fake and ("   |cffff5050" .. fake .. " - /taxi dev to end|r") or ""))
+    -- a newer version seen on other players: one quiet line next to ours
+    local newer = AT.newVersion and ("   |cffffd100" .. AT.LF("v%s available on CurseForge", AT.newVersion) .. "|r") or ""
+    win.version:SetText("v" .. tostring(AT.VERSION) .. newer .. (fake and ("   |cffff5050" .. fake .. " - /taxi dev to end|r") or ""))
     -- the score, on every tab
     local avg, n = AT.MyRating()
     local pavg, pn = AT.MyPaxRating()
@@ -500,6 +502,7 @@ local function statusText(st)
     if st.ready > 0 then return S.Hex(S.ROLE.warlock) .. AT.LF("%s ready", st.ready) .. "|r", "ready" end
     if st.partial > 0 then return S.Hex(S.ROLE.warlock) .. AT.LF("%s need helpers", st.partial) .. "|r", "partial" end
     if st.mages > 0 then return S.Hex(S.ROLE.mage) .. AT.LF(st.mages > 1 and "%s mages - portals to capitals" or "%s mage - portals to capitals", st.mages) .. "|r", "mage" end
+    if (st.onCall or 0) > 0 then return S.Hex(S.ROLE.warlock) .. AT.LF("%s on call", st.onCall) .. "|r", "oncall" end
     if st.helpers > 0 then return GRAY .. L["no taxi"] .. "|r - " .. S.Hex(S.ROLE.helper) .. AT.LF(st.helpers > 1 and "%s helpers here" or "%s helper here", st.helpers) .. "|r", "none" end
     return GRAY .. "-|r", "none"
 end
@@ -1308,7 +1311,7 @@ local function pinFor(i)
         if s.kind == "custom" then S.TipText(AT.LF("Custom stop of %s", AT.Short(s.host or "?")), s.role == "M" and S.ROLE.mage or S.ROLE.warlock) end
         S.TipHead(L["Taxi"])
         local text, key = statusText(st)
-        S.TipRow(L["Status"], text, S.TEXT, key == "ready" and { 0.35, 0.9, 0.3 } or key == "partial" and S.GOLD or key == "mage" and S.ROLE.mage or S.GRAY)
+        S.TipRow(L["Status"], text, S.TEXT, key == "ready" and { 0.35, 0.9, 0.3 } or key == "partial" and S.GOLD or key == "mage" and S.ROLE.mage or key == "oncall" and S.ROLE.warlock or S.GRAY)
         if st.helpers > 0 then S.TipRow(L["Helpers here"], tostring(st.helpers), S.ROLE.helper) end
         if st.demand > 0 then S.TipRow(L["Passengers waiting"], tostring(st.demand), { 1, 0.55, 0.15 }) end
         local heat, _, ratio = 0, 0, 0
@@ -1711,7 +1714,7 @@ local function renderMap()
         if s.note then lines[#lines + 1] = GRAY .. L[s.note] .. "|r" end
         lines[#lines + 1] = L["A player at a battlemaster invites you and queues you both with Join as Group. You pay him a small tip by mail."]
         d.hosts:SetText(table.concat(lines, "\n"))
-        d.invite:Hide(); d.pin:Hide()
+        d.invite:Hide(); d.pin:Hide(); d.req:Hide()
         for _, b in ipairs(d.portalBtns) do b:Hide() end
         d.go:ClearAllPoints(); d.go:SetWidth(196); d.go:SetPoint("BOTTOM", 0, 6)
         d:SetHeight(220)
@@ -1738,6 +1741,14 @@ local function renderMap()
         d.invite:SetScript("OnClick", function() AT.InviteNext(s.name) end)
         d.invite.tick()
         local up = d.invite:IsShown() and 24 or 0
+        -- name your price: warlocks and mages on call get the request (always there, also with a taxi known)
+        local canReq = not custom and AT.ShowRequestPopup ~= nil
+        d.req:SetShown(canReq)
+        if canReq then
+            d.req:ClearAllPoints(); d.req:SetPoint("BOTTOM", 0, 6 + up)
+            d.req:SetScript("OnClick", function() AT.ShowRequestPopup(s.id) end)
+            up = up + 22
+        end
         d.go:ClearAllPoints()
         -- a custom stop has two buttons side by side, both inside the panel
         if custom then
@@ -1773,6 +1784,7 @@ local function renderMap()
             if #extra > 0 then lines[#lines + 1] = GRAY .. table.concat(extra, " - ") .. "|r" end
         end
         if st.demand > 0 then lines[#lines + 1] = "|cffff8020" .. AT.LF("%s passenger(s) waiting", st.demand) .. "|r" end
+        if (st.onCall or 0) > 0 then lines[#lines + 1] = S.Hex(S.ROLE.warlock) .. AT.LF("%s warlock(s) on call for this zone: Request a ride names your price.", st.onCall) .. "|r" end
         if st.helpWanted then lines[#lines + 1] = S.Hex(S.ROLE.helper) .. AT.LF("%s looks for helpers here - go and help", AT.Short(st.helpWanted)) .. "|r" end
         local farMages = 0
         local listed = 0
@@ -2269,6 +2281,10 @@ local function buildMap()
         d.invite.tick()
     end)
     d.invite:Hide()
+    d.req = S.Button(d.body, L["Request a ride - your price"], 196, 18)
+    d.req:SetPoint("BOTTOM", 0, 6)
+    d.req:Tip(L["Request a ride"], L["Name where you go and what you pay. Warlocks and mages on call for that zone get it and answer with a click - also when nobody stands there now."])
+    d.req:Hide()
     d.portalBtns = {}
     for i = 1, 3 do
         local b = S.Button(d.body, "", 70, 22)

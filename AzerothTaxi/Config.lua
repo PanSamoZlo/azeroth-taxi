@@ -53,6 +53,16 @@ AT.Config = {
     QUEUE_INVITE_WAIT = 90,    -- seconds the rider waits for the driver's invite (the driver clicks Invite himself)
     QUEUE_WAIT = 300,          -- seconds the driver has to queue the rider once he is in the group
 
+    -- Ride requests (on call, 0.7.0): the rider names his price, warlocks and mages on call take it
+    REQ_TTL = 600,             -- a request stays open 10 minutes
+    REQ_RESEND = 30,           -- the rider's addon repeats it this often while open
+    REQ_STALE = 75,            -- a driver forgets a request not heard again for this long
+    REQ_INVITE_WAIT = 60,      -- seconds the rider waits for the invite after a deal
+    REQ_ANNOUNCE = 120,        -- a driver on call tells the network every 2 minutes
+    REQ_DRIVER_TTL = 330,      -- a driver not heard for this long is no longer counted
+    REQ_MIN_DEFAULT = 10000,   -- 1g: the default minimum a driver on call is told about
+    REQ_ZONES_MAX = 5,         -- zones a driver picks besides the one he stands in
+
     -- Reputation
     UNPAID_LIMIT = 3,          -- unpaid summons (from different warlocks) before a passenger is ignored
 }

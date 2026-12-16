@@ -44,6 +44,7 @@ S.STATUS = {
     mage    = S.ROLE.mage,         -- a mage opens portals from here
     live    = S.ROLE.fel,          -- on / connected
     quest   = S.QUEST,             -- a quest stop with nobody known there
+    oncall  = S.ROLE.warlockDim,   -- warlocks on call for this zone (ride requests)
 }
 
 S.DOT = "Interface\\CharacterFrame\\TempPortraitAlphaMask"   -- a clean white disc, tinted per status

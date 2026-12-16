@@ -306,7 +306,7 @@ end
 local function onOffer(sender, f)
     local r = AT.ride
     local id, price, rules, ver, lvl, bgId = f[3], tonumber(f[4]) or -1, f[6], f[7], tonumber(f[8]), f[9]
-    if AT.SeenVersion then AT.SeenVersion(ver) end
+    if AT.SeenVersion then AT.SeenVersion(ver, sender) end
     if not (r and r.how == "queue" and r.id == id and (r.state == "search" or r.state == "offers")) then return end
     if rules ~= AT.RulesCode() or price < 0 then r.outdated = r.outdated + 1; return end
     if bgId ~= r.stop.id or AT.BgBracket(bgId, lvl) ~= r.bracket then return end   -- another bracket: the group queue would fail

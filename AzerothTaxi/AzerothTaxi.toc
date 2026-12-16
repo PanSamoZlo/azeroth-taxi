@@ -1,8 +1,8 @@
 ## Interface: 16001
-## Title: Azeroth Taxi
+## Title: Azeroth Taxi Forever - Easy Summons & Portals
 ## Notes: Summons and portals between players: pick a capital or a dungeon, the addon finds a warlock there and joins you to the taxi. Helpers earn a share. Fair prices, paid player to player.
 ## Author: PanSamoZlo / zezi / Cleric Eastwood (WoW Forever)
-## Version: 0.6.9
+## Version: 0.7.0
 ## IconTexture: Interface\AddOns\AzerothTaxi\Media\logo
 ## SavedVariables: AzerothTaxiDB
 
@@ -25,3 +25,5 @@ Beacon.lua
 UI.lua
 MainFrame.lua
 Welcome.lua
+WhatsNew.lua
+Dispatch.lua

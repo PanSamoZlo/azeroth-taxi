@@ -297,17 +297,26 @@ local function sayNewVersion()
 end
 AT.SayNewVersion = sayNewVersion
 
-local function seenVersion(v)
+-- A newer version counts only when two different players run it: the author tries a new version in the
+-- game before it is on CurseForge, and one player alone must not make everyone look for an update
+-- that does not exist yet. Players who never tell their name (old calls) count as one.
+local function seenVersion(v, sender)
     if not v or v == "" then return end
     local db = AzerothTaxiDB
     db.stats.versions = db.stats.versions or {}
     db.stats.versions[v] = (db.stats.versions[v] or 0) + 1
-    if versionNewer(v, AT.VERSION) and (not db.newestSeen or versionNewer(v, db.newestSeen)) then
-        db.newestSeen = v
-    end
+    if not versionNewer(v, AT.VERSION) then return end
+    db.versionBy = db.versionBy or {}
+    local by = db.versionBy[v] or {}
+    db.versionBy[v] = by
+    by[(sender and (norm(sender) or sender)) or "?"] = time()
+    local n = 0
+    for _ in pairs(by) do n = n + 1 end
+    if n >= 2 and (not db.newestSeen or versionNewer(v, db.newestSeen)) then db.newestSeen = v end
     if db.newestSeen and versionNewer(db.newestSeen, AT.VERSION) then sayNewVersion() end
 end
 AT.SeenVersion = seenVersion
+AT.VersionNewer = versionNewer
 
 -- ---------------------------------------------------------------------------
 -- saved settings
@@ -1084,6 +1093,8 @@ function AT.StopStatus(stopId)
         elseif state == "R" then s.ready = s.ready + 1 else s.partial = s.partial + 1 end
         s.mine = true
     end
+    -- warlocks on call for this stop's zone (ride requests): they come when a request names a price
+    s.onCall = AT.ReqOnCallCount and AT.ReqOnCallCount(stopId, "summon") or 0
     s.level = (s.ready > 0 and "ready") or (s.partial > 0 and "partial") or (s.helpers > 0 and "helpers")
         or (s.noshards > 0 and "partial") or "none"
     return s
@@ -1175,7 +1186,7 @@ end
 local function onStatus(sender, f)
     -- S;role;stop;state;price;helpers;queue;free;version;rules;demand;gossip
     local role, stopId, state = f[3], f[4], f[5]
-    seenVersion(f[10])
+    seenVersion(f[10], sender)
     -- 0.6.5+: his faction. The other faction cannot be summoned, ported or whispered.
     if f[20] and f[20] ~= "-" and f[20] ~= "" and AT.MyFaction() ~= "-" and f[20] ~= AT.MyFaction() then
         markOtherFaction(sender); AT.Refresh(); return
@@ -1721,6 +1732,7 @@ function AT.CancelRide(quiet)
     local r = AT.ride
     if not r then return end
     AT.Log("ride", "cancel", r.state, quiet and "quiet" or "")
+    if r.req and r.state == "request" and AT.ReqClosed then AT.ReqClosed(r, "cancel") end
     if not r.journaled and not r.sim then
         r.journaled = true
         AT.Journal({ role = "passenger", how = r.chosen and r.chosen.kind or (r.how == "mage" and "portal" or (r.how == "queue" and "queue" or "summon")), stop = r.stop and r.stop.id,
@@ -1791,7 +1803,7 @@ function AT.TakeBest()
     AT.Log("ride", "accept", o.name, o.price)
     play(SND_SOFT)
     AT.Refresh()
-    C_Timer.After(o.onCall and C.ONCALL_WAIT or (o.join and C.INVITE_WAIT + 40) or (o.kind == "queue" and (C.QUEUE_INVITE_WAIT or 90)) or C.INVITE_WAIT, function()
+    C_Timer.After(o.onCall and C.ONCALL_WAIT or (o.reqDeal and C.REQ_INVITE_WAIT) or (o.join and C.INVITE_WAIT + 40) or (o.kind == "queue" and (C.QUEUE_INVITE_WAIT or 90)) or C.INVITE_WAIT, function()
         if AT.ride == r and r.state == "accepted" and r.chosen == o then
             send(o.via or o.name, "X", r.id)
             AT.TakeBest()   -- the next best offer, if any
@@ -2199,6 +2211,7 @@ local function queueRemove(e, why)
     AT.Refresh()
 end
 AT.QueueRemove = queueRemove
+AT.QueueFind = queueFind
 
 -- Shards not yet promised to someone in the queue
 function AT.FreeShards()
@@ -2478,6 +2491,8 @@ local function invite(name)
     local ok, err = pcall(inv, name)
     AT.Log("host", "invite", name, ok and "ok" or tostring(err))
 end
+AT.InviteToTaxi = invite
+function AT.KnowsRitual() return spellKnown(RITUAL_ID) and true or false end
 
 local function onAccept(sender, id, stopId, from, leader)
     if AT.OnCallAccept and AT.OnCallAccept(sender, id, stopId, from) then return end   -- for my mage on call
@@ -2959,7 +2974,7 @@ local function onMessage(msg, sender, channel)
                 sendTo("WHISPER", sender, statusFields())
             end
         elseif kind == "V" then
-            seenVersion(f[3])
+            seenVersion(f[3], sender)
             if f[3] and versionNewer(AT.VERSION, f[3]) and (not AT.vAnswered or GetTime() - AT.vAnswered > 300) then
                 AT.vAnswered = GetTime()
                 send(sender, "V", AT.VERSION)   -- he runs an older one: tell him (whisper, once in 5 min)
@@ -2973,7 +2988,8 @@ local function onMessage(msg, sender, channel)
             -- a passenger found no taxi there: orange ring on the map; a warlock also gets it on his bar
             AT.AddWanted(id, sender)
         elseif kind == "P?" and AT.OnPing then AT.OnPing(sender, tonumber(f[3]))
-        elseif kind == "BQ" and AT.OnQueueQuery then AT.OnQueueQuery(sender, f) end
+        elseif kind == "BQ" and AT.OnQueueQuery then AT.OnQueueQuery(sender, f)
+        elseif (kind == "XQ" or kind == "XC" or kind == "XA") and AT.OnReqMessage then AT.OnReqMessage(kind, sender, f) end
         if AT.SeenOnline then AT.SeenOnline(sender) end
         return
     end
@@ -2992,11 +3008,17 @@ local function onMessage(msg, sender, channel)
         return
     end
 
+    -- ride requests (Dispatch.lua): the rider names his price, drivers on call take it
+    if kind == "XQ" or kind == "XC" or kind == "XA" or kind == "XO" or kind == "XN" then
+        if AT.OnReqMessage then AT.OnReqMessage(kind, sender, f) end
+        return
+    end
+
     -- passenger side
     if kind == "O" then
         -- O;id;price;helpers;queue;free;class;rules;version
         local price, rules, kind = tonumber(f[4]) or -1, f[9], f[11] == "portal" and "portal" or "summon"
-        seenVersion(f[10])
+        seenVersion(f[10], sender)
         -- any price counts (no limits since 0.6.8): only the shared rules code must match
         if rules == AT.RulesCode() and price >= 0 then
             AT.MarketNote(sender, kind == "portal" and "M" or "W", price)
@@ -3154,6 +3176,7 @@ local function onMessage(msg, sender, channel)
     elseif kind == "Q" then
         onQuery(sender, id, f[4], f[6], f[7], f[8], f[9])
     elseif kind == "A" then
+        if AT.ReqOnAccept and AT.ReqOnAccept(sender, id, f[4], f[6]) then return end   -- a ride request I took (on call)
         onAccept(sender, id, f[4], f[6], f[7])
     elseif kind == "P" then
         local e = queueFind(sender, id)
@@ -3195,7 +3218,7 @@ local function onMessage(msg, sender, channel)
     elseif kind == "S" then
         onStatus(sender, f)
     elseif kind == "V" then
-        seenVersion(f[3])
+        seenVersion(f[3], sender)
     end
 end
 
@@ -3403,6 +3426,7 @@ local function onEvent(ev, a1, a2, a3, a4, a5, a6)
         return
     end
     if ev == "ADDON_LOADED" and a1 == ADDON then
+        AT.freshInstall = AzerothTaxiDB == nil
         AzerothTaxiDB = AzerothTaxiDB or {}
         applyDefaults(AzerothTaxiDB, DEFAULTS)
         AT.FlushErrors()
@@ -3457,6 +3481,7 @@ local function onEvent(ev, a1, a2, a3, a4, a5, a6)
         AT.Refresh()
         C_Timer.After(4, function() if AT.OnCallResume then AT.Safe("oncall", AT.OnCallResume) end end)
         C_Timer.After(5, announce)
+        if AT.WhatsNewOnLogin then AT.Safe("whatsnew", function() AT.WhatsNewOnLogin(AT.freshInstall) end) end
         -- the taxi network channel: joined a bit after login (the game's own channels come first),
         -- then checked every minute - a few tries if the game refuses (too many channels, loading)
         local netTries = 0
@@ -3472,6 +3497,7 @@ local function onEvent(ev, a1, a2, a3, a4, a5, a6)
         C_Timer.After(12, function()
             local db = AzerothTaxiDB
             if db.newestSeen and not versionNewer(db.newestSeen, AT.VERSION) then db.newestSeen = nil end   -- updated since
+            for v in pairs(db.versionBy or {}) do if not versionNewer(v, AT.VERSION) then db.versionBy[v] = nil end end
             sayNewVersion()
             sendGuild("V", AT.VERSION)   -- tell the guild my version; a newer one answers with its own
         end)
@@ -4150,6 +4176,7 @@ SlashCmdList.AZEROTHTAXI = function(input)
         elseif cmd == "sim" then AT.Sim(rest ~= "" and rest or nil)
         elseif cmd == "normal" then AT.BackToNormal()
         elseif cmd == "tour" then if AT.ShowTour then AT.ShowTour() end
+        elseif cmd == "news" or cmd == "new" then if AT.ShowWhatsNew then AT.ShowWhatsNew(nil) end
         elseif cmd == "welcome" then if AT.ShowWelcome then AT.ShowWelcome() end
         elseif cmd == "tutorial" then if AT.ShowTutorial then AT.ShowTutorial() end
         elseif cmd == "map" then if AT.ShowTab then AT.ShowTab("map") end
@@ -4190,6 +4217,8 @@ SlashCmdList.AZEROTHTAXI = function(input)
         elseif cmd == "invitebar" and AT.IsDev() then if AT.ToggleInviteBar then AT.ToggleInviteBar() end
         elseif cmd == "oncall" then AT.GoOnCall()
         elseif cmd == "queue" and AT.QueueCommand then AT.QueueCommand(rest)
+        elseif cmd == "calls" and AT.ReqCommand then AT.ReqCommand(rest)
+        elseif cmd == "request" and AT.ShowRequestPopup then AT.ShowRequestPopup(rest ~= "" and rest or (AT.ride and AT.ride.stop and AT.ride.stop.id))
         elseif cmd == "reset" then
             db.barPos, db.miniPos = nil, nil
             if AT.PlaceBar then AT.PlaceBar() end
@@ -4210,9 +4239,11 @@ SlashCmdList.AZEROTHTAXI = function(input)
                 print("  |cffffd100/taxi ask Name Surname org|r - ask one player directly (stop id optional)")
                 print("  |cffffd100/taxi done|r - test mode, warlock: mark the next passenger as summoned")
             end
+            print("  |cffffd100/taxi news|r - " .. L["what changed in this version"])
             print("  |cffffd100/taxi errors|r - " .. L["the error log"])
             print("  |cffffd100/taxi bug|r - " .. L["report a bug or an idea"])
             print("  |cffffd100/taxi queue on|off|price 20s|r - " .. L["any class at a battlemaster: queue players for battlegrounds"])
+            print("  |cffffd100/taxi calls on|off|min 2g|r - " .. L["warlocks and mages: get ride requests in your zones, travellers name the price"])
             print("  |cffffd100/taxi oncall|r - " .. L["mages: go on call here, log out, play another character - it calls you when a traveller comes"])
             print("  |cffffd100/taxi pitch|r - " .. L["tell your target about Azeroth Taxi (s: General, y: yell) - you press Enter"])
             print("  |cffffd100/taxi adchannel <name>|r - " .. L["the channel for your ads (default: General, /1); /taxi adchannel alone resets it"])
